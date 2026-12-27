@@ -32,6 +32,33 @@
   const toText = (units) => `${units.map((u) => u.text).join('\n\n')}\n`;
   const firstOf = (units, slide) => units.findIndex((u) => u.slide === slide && u.kind !== 'title');
 
+  // "Answer out loud" says nothing without the question the voice has just read. "Hide the slide and
+  // draw the graph again" is complete: a question found nearby would be about something else.
+  const VAGUE = /^(?:réponds|réfléchis|fais (?:le|la|les|tes)\b|calcule|prends (?:le temps|ton temps|environ|une|deux|trois|quatre|cinq)|vrai ou faux|(?:note|écris|donne|choisis) (?:ta|tes) réponse)/i;
+  // From memory: showing what was said would give the answer away.
+  const RECALL = /mémoire|redi[st]|redire|récite|raconte|de tête|sans regarder|cache|ferme les yeux/i;
+  const LISTED = /(?:^|[\s«])(?:Un|Deux|Trois|[A-D]|[a-d]|Petit [a-d]) ?:|\bQCM\b|\bQuestion [^:.?]{1,20}:[^]*\bQuestion [^:.?]{1,20}:/;
+
+  // What is asked at a pause, and what the voice says next, which usually is the answer.
+  function quizAt(units, at) {
+    const task = units[at].text.replace(/^Petite pause\. ?/, '');
+    const before = [];
+    for (let i = at - 1; i >= 0 && units[i].slide === units[at].slide && units[i].kind === 'text'; i--) before.unshift(units[i].text);
+    let question = '';
+    if (VAGUE.test(task) && !RECALL.test(task) && before.length) {
+      const sentences = before.join(' ').match(/[^.!?]+[.!?]+(?:\s*»)?/g) || [];
+      let end = sentences.length;
+      while (end > 0 && sentences.length - end < 3 && !sentences[end - 1].includes('?')) end--;
+      let start = end;
+      while (start > 0 && sentences[start - 1].includes('?') && end - start < 3) start--;
+      if (LISTED.test(before.join('\n')) || !sentences.slice(start, end).join('').includes('?')) question = before.join('\n');
+      else question = sentences.slice(start).join('').trim();
+    }
+    let next = '';
+    for (let i = at + 2; i < units.length && next.length < 1500 && units[i].kind !== 'pause' && units[i].slide <= units[at].slide + 1; i++) next += `${units[i].text}\n`;
+    return { task, question: question.slice(0, 2500), next: next.slice(0, 2000).trim() };
+  }
+
   // Which unit is each paragraph of the page? Short texts come back often ("On reprend."), so the
   // paragraphs whose text is unique in the course serve as anchors for their neighbours.
   function makeIndex(keys) {
@@ -54,7 +81,7 @@
     };
   }
 
-  const Units = { norm, toUnits, toText, firstOf, makeIndex };
+  const Units = { norm, toUnits, toText, firstOf, quizAt, makeIndex };
   if (typeof module !== 'undefined' && module.exports) module.exports = Units;
   else globalThis.Units = Units;
 })();

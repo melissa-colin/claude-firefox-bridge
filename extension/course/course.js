@@ -23,13 +23,20 @@ let passed = -1; // "On reprend" that the user has already accepted
 let busy = false;
 const images = new Map();
 
+// The question at a pause of the course.
+let quiz = null;
+let verdictNow = null;
+let counter = null;
+
 // ---------------------------------------------------------------------------
 // Links with the background page and the storage
 // ---------------------------------------------------------------------------
 
 function connect() {
   port = browser.runtime.connect({ name: 'course' });
-  port.onMessage.addListener(({ id, result, error }) => {
+  port.onMessage.addListener(({ id, result, error, event, verdict, failed }) => {
+    if (event === 'graded') { graded(verdict); return; }
+    if (event === 'replied') { if (verdictNow === 'right' && !failed) countDown(); return; }
     const w = waiting.get(id);
     waiting.delete(id);
     if (w) error ? w.reject(new Error(error)) : w.resolve(result);
@@ -153,6 +160,7 @@ async function deleteCourse(c) {
 async function showLibrary() {
   $('undo').hidden = true;
   if (playing) await reader('pause').catch(() => {});
+  closeQuiz();
   slug = null;
   document.title = `${t('courses')} · Sidepaw`;
   window.history.replaceState(null, '', location.pathname);
@@ -204,6 +212,15 @@ function image(n) {
   return images.get(n);
 }
 
+// Tells the chat what is on screen, and the question that waits for an answer.
+function tellWhere() {
+  const s = course.slides[shownSlide - 1];
+  port.postMessage({ op: 'where', where: {
+    slug, slide: shownSlide, total: course.slides.length, title: s.titre, quiz,
+    text: units.filter((u) => u.slide === shownSlide).map((u) => u.text).join('\n'),
+  } });
+}
+
 async function showSlide(n) {
   if (n === shownSlide) return;
   shownSlide = n;
@@ -212,9 +229,7 @@ async function showSlide(n) {
   $('progress').value = n / course.slides.length;
   const chapters = [...$('chapter').options].filter((o) => Number(o.value) <= n);
   if (chapters.length) $('chapter').value = chapters.pop().value;
-  port.postMessage({ op: 'where', where: {
-    slug, slide: n, total: course.slides.length, title: s.titre, text: units.filter((u) => u.slide === n).map((u) => u.text).join('\n'),
-  } });
+  tellWhere();
   const mine = slug;
   try {
     const data = await image(n);
@@ -250,7 +265,7 @@ async function openCourse(name) {
   playing = false;
   wanted = null;
   passed = -1;
-  $('yourTurn').hidden = true;
+  closeQuiz();
   const chapters = [];
   for (const s of course.slides) if (s.chapitre && (!chapters.length || chapters[chapters.length - 1].name !== s.chapitre)) chapters.push({ name: s.chapitre, slide: s.slide });
   $('chapter').replaceChildren(...chapters.map((c) => { const o = document.createElement('option'); o.value = c.slide; o.textContent = c.name; return o; }));
@@ -378,7 +393,7 @@ async function play() {
       return;
     }
     if (slug !== mine) return;
-    $('yourTurn').hidden = true;
+    closeQuiz();
     if (units[unit].kind === 'resume') passed = unit;
     const now = await reader('start', { keys: units.map((u) => Units.norm(u.text)) });
     if (now.unit === unit) await reader('play');
@@ -418,9 +433,7 @@ function onReader(s) {
   if (s.unit !== unit) goTo(s.unit);
   if (units[s.unit].kind === 'resume' && passed !== s.unit && playing) {
     reader('pause').catch(() => {});
-    $('task').textContent = units[s.unit - 1].text.replace(/^Petite pause\. ?/, '');
-    $('yourTurn').hidden = false;
-    $('done').focus();
+    openQuiz(s.unit - 1);
   }
   if (s.unit === units.length - 1) save({ done: true });
 }
@@ -432,13 +445,85 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 browser.tabs.onRemoved.addListener((id) => { if (id === tabId) { tabId = null; playing = false; drawPlay(); } });
 
 // ---------------------------------------------------------------------------
+// Questions: the answer goes to the chat, where Claude corrects it
+// ---------------------------------------------------------------------------
+
+const chatText = () => $('chat').contentDocument && $('chat').contentDocument.getElementById('text');
+
+function openQuiz(at) {
+  quiz = Units.quizAt(units, at);
+  verdictNow = null;
+  stopCount();
+  $('question').textContent = quiz.question;
+  $('question').hidden = !quiz.question;
+  $('question').className = quiz.question.length > 260 ? 'long' : '';
+  $('question').scrollTop = 0;
+  $('task').textContent = quiz.task;
+  $('turnTitle').textContent = t('yourTurn');
+  $('hint').textContent = t('answerInChat');
+  $('yourTurn').className = '';
+  $('yourTurn').hidden = false;
+  if ($('chat').hidden) $('chatBtn').click();
+  tellWhere();
+  const text = chatText();
+  if (text) { $('chat').contentWindow.focus(); text.focus(); }
+}
+
+function closeQuiz() {
+  stopCount();
+  $('yourTurn').hidden = true;
+  if (!quiz) return;
+  quiz = null;
+  verdictNow = null;
+  if (slug && shownSlide) tellWhere();
+}
+
+function graded(verdict) {
+  if (!quiz) return;
+  verdictNow = verdict;
+  const known = { right: 'answerRight', partly: 'answerPartly', wrong: 'answerWrong' }[verdict];
+  $('turnTitle').textContent = t(known || 'yourTurn');
+  $('yourTurn').className = verdict === 'right' ? 'right' : '';
+  $('hint').textContent = verdict === 'right' ? '' : t(known ? 'readThenGoOn' : 'answerInChat');
+}
+
+// Right answer: time to read the reply, then the voice goes on.
+function countDown() {
+  stopCount();
+  let left = 5;
+  const tick = () => {
+    if (!quiz) { stopCount(); return; }
+    $('hint').textContent = t('goesOnIn', String(left));
+    if (left-- > 0) return;
+    stopCount();
+    play();
+  };
+  $('stay').hidden = false;
+  counter = setInterval(tick, 1000);
+  tick();
+}
+
+function stopCount() {
+  clearInterval(counter);
+  counter = null;
+  $('stay').hidden = true;
+}
+
+function stay() {
+  if (counter === null) return;
+  stopCount();
+  $('hint').textContent = t('readThenGoOn');
+}
+$('stay').addEventListener('click', stay);
+
+// ---------------------------------------------------------------------------
 // Controls
 // ---------------------------------------------------------------------------
 
 async function jump(slide) {
   if (busy || slide < 1 || slide > course.slides.length) return;
   const go = playing;
-  $('yourTurn').hidden = true;
+  closeQuiz();
   wanted = Units.firstOf(units, slide);
   wantedUntil = Date.now() + 20000;
   goTo(wanted);
@@ -462,7 +547,7 @@ $('chatBtn').addEventListener('click', () => {
 // Writing a question stops the voice.
 $('chat').addEventListener('load', () => {
   const text = $('chat').contentDocument && $('chat').contentDocument.getElementById('text');
-  if (text) text.addEventListener('input', pause);
+  if (text) text.addEventListener('input', () => { stay(); pause(); });
 });
 document.addEventListener('keydown', (e) => {
   if (!slug || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('select')) return;

@@ -446,6 +446,17 @@ const TOOLS = [
   },
 ];
 
+// Only for the sidebar chat, next to a course.
+const CHAT_TOOLS = [{
+  name: 'answer_graded',
+  description: 'Say whether the user\'s answer to the pending course question is right. Call it before you reply. With "right", the voice goes on by itself after your reply.',
+  inputSchema: {
+    type: 'object',
+    properties: { verdict: { type: 'string', enum: ['right', 'partly', 'wrong', 'not_an_answer'], description: '"not_an_answer" when the user asks something else, or wants help.' } },
+    required: ['verdict'],
+  },
+}];
+
 const INSTRUCTIONS = `These tools control the user's own Firefox, where they are signed in to their accounts.
 - You can only use tabs you opened with tab_open, or tabs the user shared with you. Start with tabs_list.
 - Use read_page to get element refs, then click, type, select_option with those refs. Use screenshot when layout matters.
@@ -615,6 +626,7 @@ function toToolResult(result) {
 }
 
 function runMcp(source) {
+  const tools = source === 'chat' ? [...TOOLS, ...CHAT_TOOLS] : TOOLS;
   const bridge = new BridgeClient(source);
   const out = (obj) => process.stdout.write(JSON.stringify(obj) + '\n');
   const rl = readline.createInterface({ input: process.stdin });
@@ -647,11 +659,11 @@ function runMcp(source) {
         reply({});
         return;
       case 'tools/list':
-        reply({ tools: TOOLS });
+        reply({ tools });
         return;
       case 'tools/call': {
         const name = params && params.name;
-        if (!TOOLS.some((t) => t.name === name)) {
+        if (!tools.some((t) => t.name === name)) {
           fail(-32602, `Unknown tool: ${name}`);
           return;
         }
@@ -672,7 +684,7 @@ function runMcp(source) {
   rl.on('close', () => process.exit(0));
 }
 
-module.exports = { socketPath, stateDir, TOOLS, readAllowedFile };
+module.exports = { socketPath, stateDir, TOOLS, CHAT_TOOLS, readAllowedFile };
 
 if (require.main === module) {
   const mode = process.argv[2];

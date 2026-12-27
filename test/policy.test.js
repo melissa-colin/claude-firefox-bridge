@@ -66,6 +66,6 @@ test('both languages have the same texts, and every text used exists', () => {
   const used = [...files.matchAll(/data-i18n(?:-[a-z-]+)?="(\w+)"|\bt\('(\w+)'|code: '(\w+)'/g)].map((m) => m[1] || m[2] || m[3]);
   assert.ok(used.length > 40);
   for (const k of used) assert.ok(en[k], k);
-  const { TOOLS } = require('../host/bridge.js');
-  for (const t of TOOLS) assert.ok(en[`tool_${t.name}`], t.name);
+  const { TOOLS, CHAT_TOOLS } = require('../host/bridge.js');
+  for (const t of [...TOOLS, ...CHAT_TOOLS]) assert.ok(en[`tool_${t.name}`], t.name);
 });

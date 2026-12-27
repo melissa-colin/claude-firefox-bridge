@@ -28,9 +28,12 @@
       <div id="slideBox">
         <img id="slide" alt="">
         <div id="yourTurn" role="status" hidden>
-          <h2 data-i18n="yourTurn"></h2>
+          <h2 id="turnTitle"></h2>
+          <div id="question" tabindex="0"></div>
           <p id="task"></p>
-          <button id="done" class="primary" data-i18n="taskDone"></button>
+          <p id="hint" class="note"></p>
+          <button id="done" class="primary" data-i18n="goOn"></button>
+          <button id="stay" class="quiet" data-i18n="stayPaused" hidden></button>
         </div>
       </div>
       <div id="message" role="status" hidden><span id="messageText"></span> <button id="messageBtn" class="quiet"></button></div>

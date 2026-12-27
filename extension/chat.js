@@ -160,6 +160,7 @@ function onChatEvent(e) {
     if (chat.approval && chat.approval.source === 'chat') answerApproval('no');
     for (const i of chat.items) if (i.role === 'tool' && i.state === 'running') i.state = 'error';
     if (e.error || e.code) chat.items.push({ role: 'error', text: e.error || '', code: e.code });
+    tellCourse({ event: 'replied', failed: !!(e.error || e.code) });
     if (e.code === 'err_sessionLost') Object.assign(chat, { session: null, from: null });
     saveConversation();
   }

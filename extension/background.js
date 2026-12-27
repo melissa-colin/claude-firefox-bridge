@@ -445,6 +445,11 @@ const handlers = {
 
   login_fill: loginFill,
 
+  answer_graded(args, source) {
+    if (source !== 'chat') throw new Error('Only for the chat.');
+    return answerGraded(args);
+  },
+
   async read_console(args) {
     const tab = await getTab(args.tabId);
     return Capture.readConsole(tab.id, args);

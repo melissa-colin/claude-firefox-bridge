@@ -9,6 +9,8 @@ const os = require('os');
 const path = require('path');
 const { launch, serve, until, sleep, UUID } = require('./lib');
 
+const QUIZ = process.argv[2] === 'quiz'; // the second half of the tests, to run beside the first
+
 const READER = `<!DOCTYPE html><title>Faux lecteur</title><style>body{margin:0;font:16px sans-serif}#bar{position:fixed;bottom:0;background:#fff}p{margin:0;height:60px}</style>
 <div id="top"><button aria-label="Import">Import</button><div id="cards"></div></div>
 <div id="dialog" role="dialog" hidden><input type="file"><button id="up" disabled>Upload</button></div>
@@ -61,7 +63,7 @@ function pdf(n) {
   const slides = Array.from({ length: N }, (_, i) => ({
     slide: i + 1, titre: `sujet ${i + 1}`, chapitre: i < 30 ? 'Partie A' : 'Partie B',
     morceaux: [{ type: 'voix', texte: `Passe à la slide ${i + 1} : sujet ${i + 1}.\n\nExplication numéro ${i + 1}.\n\nEt voilà.` },
-      ...(i === 2 ? [{ type: 'pause', texte: 'Dessine un chat.' }, { type: 'voix', texte: 'Bravo pour le chat.' }] : [])],
+      ...(i === 2 ? [...(QUIZ ? [{ type: 'voix', texte: 'Bien. Quelle est la capitale de l\'Australie ?' }, { type: 'pause', texte: 'Réponds à voix haute.' }, { type: 'voix', texte: 'Réponse : c\'est Canberra, et non Sydney.' }] : [{ type: 'pause', texte: 'Dessine un chat.' }, { type: 'voix', texte: 'Bravo pour le chat.' }])] : [])],
   }));
   fs.writeFileSync(path.join(course, 'cours.json'), JSON.stringify({ version: 1, slug: 'essai', titre: 'Cours essai', produit: '2026-12-20T10:00:00+01:00', publie: '2026-12-27', minutes: 75, slides }));
   fs.writeFileSync(path.join(course, 'slides.pdf'), pdf(N));
@@ -75,7 +77,7 @@ function pdf(n) {
 
   const server = await serve({ '/reader/library': READER, '/reader/library/u:neuf': READER, '/reader/library/u:vieux': READER });
   const base = `http://localhost:${server.address().port}`;
-  const fx = await launch({ marionettePort: 2905, prefs: { 'media.autoplay.default': 0, 'ui.systemUsesDarkTheme': 1 } });
+  const fx = await launch({ marionettePort: QUIZ ? 2906 : 2905, prefs: { 'media.autoplay.default': 0, 'ui.systemUsesDarkTheme': 1 } });
   const { m } = fx;
   const shot = async (name) => { if (process.env.SHOTS) fs.writeFileSync(`${process.env.SHOTS}/${name}.png`, Buffer.from(await m.cmd('WebDriver:TakeScreenshot', { full: false }), 'base64')); };
   const get = (id) => m.js('return document.getElementById(arguments[0]).textContent', [id]);
@@ -103,7 +105,40 @@ function pdf(n) {
     await m.cmd('WebDriver:SwitchToWindow', { handle: page });
     await until(async () => (await slide()) === 2, 'slide 2 with the voice', 8000);
     await until(() => visible('yourTurn'), 'pause of the course', 8000);
+    if (QUIZ) {
+      const chat = (script, args = []) => m.js(`const d = document.getElementById('chat').contentDocument; ${script}`, args);
+      assert.equal(await get('question'), 'Quelle est la capitale de l\'Australie ?');
+      assert.ok(!(await get('yourTurn')).includes('Canberra'));
+      await until(() => chat('return d.querySelectorAll("#model option").length > 5'), 'chat', 20000);
+      const say = async (text) => {
+        await chat('d.getElementById("model").value = "haiku"; const x = d.getElementById("text"); x.value = arguments[0]; x.dispatchEvent(new Event("input")); d.getElementById("form").requestSubmit()', [text]);
+        await sleep(400);
+        await until(() => chat('return !d.getElementById("send").hidden'), 'answer', 40000);
+        return chat('return [...d.querySelectorAll(".claude, .error-box")].pop().textContent');
+      };
+      const help = await say('je sais pas, tu peux me donner un indice ?');
+      assert.ok(!/Canberra/i.test(help), help);
+      assert.equal(await get('turnTitle'), 'Your turn');
+      await say('c sydney');
+      assert.equal(await get('turnTitle'), 'Not quite');
+      await shot('13-faux');
+      await sleep(6500);
+      assert.ok(!await isPlaying() && await visible('yourTurn'), 'waits after a wrong answer');
+      console.log('ok   quiz: hint, wrong answer explained, voice waits');
+      await say('ah oui canbera');
+      assert.equal(await get('turnTitle'), 'That\'s right!');
+      await until(() => visible('stay'), 'countdown', 3000);
+      await shot('14-juste');
+      await click('stay');
+      await sleep(6500);
+      assert.ok(await visible('yourTurn') && !await isPlaying(), 'can stay paused');
+      await say('la capitale est Canberra');
+      await until(async () => (await slide()) === 4 && !await visible('yourTurn'), 'goes on by itself', 25000);
+      console.log('ok   quiz: right answer, the voice goes on by itself');
+      return;
+    }
     assert.equal(await get('task'), 'Dessine un chat.');
+    assert.equal(await visible('question'), false);
     assert.equal(await slide(), 3);
     await until(async () => !await isPlaying(), 'voice stopped', 3000);
     await sleep(1200);
@@ -190,6 +225,7 @@ function pdf(n) {
   } catch (e) { process.exitCode = 1; console.log('FAIL', e.stack.split('\n').slice(0, 1).join(), '\n', (await m.js('return document.body.innerText').catch(() => '')).slice(-500)); await shot('echec-cours').catch(() => {}); } finally {
     fx.close();
     server.close();
+    setTimeout(() => process.exit(), 2500);
     for (const d of [course, path.join(fx.stateDir, 'chat')]) fs.rmSync(path.join(os.homedir(), '.claude', 'projects', d.replace(/[^a-zA-Z0-9]/g, '-')), { recursive: true, force: true });
     fs.rmSync(dir, { recursive: true, force: true });
   }

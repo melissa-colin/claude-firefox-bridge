@@ -43,6 +43,7 @@ function claudeArgs({ bridge, stateDir, model, session, from, folder, course }) 
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--tools', course ? 'Read,Grep,Glob' : folder ? access.TOOLS : '', '--strict-mcp-config', '--mcp-config', JSON.stringify(mcp), '--allowedTools', 'mcp__firefox',
+    '--system-prompt-snapshot', 'off', // the folder or the course may change during a conversation
     '--permission-mode', folder || course ? 'default' : 'dontAsk', '--setting-sources', '', '--disable-slash-commands',
     '--system-prompt', SYSTEM_PROMPT + (course ? coursePrompt(course) : folder ? access.accessPrompt(folder) : ''),
   ];

@@ -5,7 +5,20 @@
 
 const courseRequests = new Map();
 let nextCourseRequest = 1;
-let courseNow = null; // { slug, slide, total, title, text }
+let courseNow = null; // { slug, slide, total, title, text, quiz }
+let coursePort = null;
+
+function tellCourse(msg) {
+  if (coursePort && chat.course && courseNow && courseNow.slug === chat.course) coursePort.postMessage(msg);
+}
+
+// Claude's verdict on the user's answer: the course page decides what to do with it.
+function answerGraded({ verdict }) {
+  if (!['right', 'partly', 'wrong', 'not_an_answer'].includes(verdict)) throw new Error('Unknown verdict.');
+  if (!chat.course || !courseNow || courseNow.slug !== chat.course || !courseNow.quiz) throw new Error('No question is pending. Just reply.');
+  tellCourse({ event: 'graded', verdict });
+  return verdict === 'right' ? 'Noted. The voice goes on after your reply.' : 'Noted. The voice waits for the user.';
+}
 
 function askCourse(op, args) {
   if (!port || state.status !== 'connected') return Promise.reject(new Error(browser.i18n.getMessage('notConnected')));
@@ -44,7 +57,8 @@ async function openCoursePage() {
 browser.runtime.onConnect.addListener((p) => {
   if (p.name !== 'course') return;
   if (p.sender.id !== browser.runtime.id || !p.sender.url.startsWith(browser.runtime.getURL('course/'))) { p.disconnect(); return; }
-  p.onDisconnect.addListener(() => { courseNow = null; });
+  coursePort = p;
+  p.onDisconnect.addListener(() => { if (coursePort === p) { coursePort = null; courseNow = null; } });
   p.onMessage.addListener((msg) => {
     if (msg.op === 'where') courseNow = msg.where;
     else if (msg.op === 'chat') openCourseChat(msg.slug);
@@ -68,5 +82,12 @@ async function openCourseChat(slug) {
 
 function coursePrefix() {
   if (!chat.course || !courseNow || courseNow.slug !== chat.course) return '';
-  return `[Course: slide ${courseNow.slide} of ${courseNow.total}, "${courseNow.title}". The voice says on this slide:\n${Policy.clip(courseNow.text, 4000)}]\n`;
+  const { quiz } = courseNow;
+  return `[Course: slide ${courseNow.slide} of ${courseNow.total}, "${courseNow.title}". The voice says on this slide:\n${Policy.clip(courseNow.text, 4000)}]\n${quiz ? `[Question pending. The voice stopped to let the user answer.
+Asked: ${quiz.question ? `${quiz.question}\n` : ''}${quiz.task}
+What the voice will say next (not heard yet, often the answer): ${quiz.next}
+If the message below is an answer, judge its meaning, not its wording or spelling, then call answer_graded first:
+- right: reply in one or two short sentences. The voice goes on by itself, so ask nothing.
+- partly or wrong: say what is right, then explain simply what is missing or wrong, with the idea behind it. The user presses the button to go on, or tries again.
+- not_an_answer: a question or a request for help. Help without giving the whole answer away, unless the user asks for it.]\n` : ''}`;
 }

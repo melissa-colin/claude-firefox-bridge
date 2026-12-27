@@ -431,9 +431,6 @@
  "yourTurn": {
   "message": "À toi"
  },
- "taskDone": {
-  "message": "C'est fait, on continue"
- },
  "prevSlide": {
   "message": "Slide précédente"
  },
@@ -512,5 +509,37 @@
  },
  "renameCourse": {
   "message": "Renommer ce cours"
+ },
+ "goOn": {
+  "message": "Reprendre"
+ },
+ "stayPaused": {
+  "message": "Rester en pause"
+ },
+ "answerInChat": {
+  "message": "Écris ta réponse dans le chat, Claude te corrige. Ou clique pour reprendre sans répondre."
+ },
+ "answerRight": {
+  "message": "C'est juste !"
+ },
+ "answerPartly": {
+  "message": "En partie juste"
+ },
+ "answerWrong": {
+  "message": "Pas tout à fait"
+ },
+ "readThenGoOn": {
+  "message": "Lis l'explication dans le chat, réessaie si tu veux, et reprends quand c'est clair."
+ },
+ "goesOnIn": {
+  "message": "La voix reprend dans $N$ s.",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "tool_answer_graded": {
+  "message": "Corrige ta réponse"
  }
 }

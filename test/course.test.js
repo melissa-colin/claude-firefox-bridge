@@ -27,6 +27,19 @@ test('a course becomes paragraphs, without the slide announcements', () => {
   assert.equal(at(['inconnu'], 0), -1);
 });
 
+test('the question at a pause is shown, without giving the answer away', () => {
+  const quiz = (voice, task) => {
+    const u = U.toUnits({ titre: 'T', slides: [{ slide: 1, titre: '', morceaux: [{ type: 'voix', texte: voice }, { type: 'pause', texte: task }, { type: 'voix', texte: 'Réponse : parce que.' }] }] });
+    return U.quizAt(u, u.findIndex((x) => x.kind === 'pause'));
+  };
+  const q = quiz('Une longue explication. Pourquoi geler ?', 'Réponds à voix haute.');
+  assert.deepEqual([q.question, q.next], ['Pourquoi geler ?', 'Réponse : parce que.']);
+  assert.equal(quiz('Les trois S : Sens, Surprise. Clair ?', 'Redis les trois S de mémoire.').question, '');
+  assert.equal(quiz('Pourquoi ?', 'Cache la slide et dessine le graphe.').question, '');
+  assert.match(quiz('Exercice. Question un : a ? Question deux : b ?', 'Réponds par écrit.').question, /Question un/);
+  assert.match(quiz('Un QCM. A : oui. B : non.', 'Prends deux minutes.').question, /A : oui/);
+});
+
 test('courses are read from their folder only, and Claude cannot change them', async (t) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cfb-courses-'));
   process.env.SIDEPAW_COURSES = d;

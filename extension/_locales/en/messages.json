@@ -431,9 +431,6 @@
  "yourTurn": {
   "message": "Your turn"
  },
- "taskDone": {
-  "message": "Done, go on"
- },
  "prevSlide": {
   "message": "Previous slide"
  },
@@ -512,5 +509,37 @@
  },
  "renameCourse": {
   "message": "Rename this course"
+ },
+ "goOn": {
+  "message": "Go on"
+ },
+ "stayPaused": {
+  "message": "Stay paused"
+ },
+ "answerInChat": {
+  "message": "Write your answer in the chat, Claude corrects it. Or press the button to go on."
+ },
+ "answerRight": {
+  "message": "That's right!"
+ },
+ "answerPartly": {
+  "message": "Partly right"
+ },
+ "answerWrong": {
+  "message": "Not quite"
+ },
+ "readThenGoOn": {
+  "message": "Read the explanation in the chat, try again if you like, and go on when it is clear."
+ },
+ "goesOnIn": {
+  "message": "The voice goes on in $N$ s.",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "tool_answer_graded": {
+  "message": "Checks your answer"
  }
 }

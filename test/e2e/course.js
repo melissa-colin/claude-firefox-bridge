@@ -61,11 +61,15 @@ function pdf(n) {
     morceaux: [{ type: 'voix', texte: `Passe à la slide ${i + 1} : sujet ${i + 1}.\n\nExplication numéro ${i + 1}.\n\nEt voilà.` },
       ...(i === 2 ? [{ type: 'pause', texte: 'Dessine un chat.' }, { type: 'voix', texte: 'Bravo pour le chat.' }] : [])],
   }));
-  fs.writeFileSync(path.join(course, 'cours.json'), JSON.stringify({ version: 1, slug: 'essai', titre: 'Cours essai', publie: '2026-12-27', minutes: 75, slides }));
+  fs.writeFileSync(path.join(course, 'cours.json'), JSON.stringify({ version: 1, slug: 'essai', titre: 'Cours essai', produit: '2026-12-20T10:00:00+01:00', publie: '2026-12-27', minutes: 75, slides }));
   fs.writeFileSync(path.join(course, 'slides.pdf'), pdf(N));
   fs.writeFileSync(path.join(course, 'contexte.md'), '# Cours essai\n\n## Sources\nsources/note.txt');
   fs.writeFileSync(path.join(course, 'sources', 'note.txt'), 'Le code du laboratoire est MIRTILLE-42.');
   process.env.SIDEPAW_COURSES = dir;
+  // Published the same day, made on other dates.
+  const other = (slug, titre, produit) => { fs.mkdirSync(path.join(dir, slug)); fs.writeFileSync(path.join(dir, slug, 'cours.json'), JSON.stringify({ titre, produit, publie: '2026-12-27', minutes: 5, slides: slides.slice(0, 2) })); };
+  other('ancien', 'Ancien', '2026-11-02T10:00:00+01:00');
+  other('milieu', 'Milieu', '2026-12-01T10:00:00+01');
 
   const server = await serve({ '/reader/library': READER, '/reader/library/u:neuf': READER, '/reader/library/u:vieux': READER });
   const base = `http://localhost:${server.address().port}`;
@@ -81,10 +85,10 @@ function pdf(n) {
     await m.openExtensionPage('course/course.html');
     await m.js('return browser.storage.local.set({ readerUrl: arguments[0], model: "haiku" })', [base]);
     await m.cmd('WebDriver:Refresh');
-    await until(() => m.js('return document.querySelectorAll("#list button").length === 1'), 'library', 6000);
-    assert.match(await get('list'), /Cours essai.*Start.*60 slides, 1 h 15/);
+    await until(() => m.js('return document.querySelectorAll("#list .course").length === 3'), 'library', 6000);
+    assert.match(await get('list'), /^Cours essai.*Start.*December 20, 2026.*60 slides, 1 h 15.*Milieu.*Ancien/);
     const page = await m.cmd('WebDriver:GetWindowHandle');
-    await m.js('document.querySelector("#list button").click()');
+    await m.js('document.querySelector("#list .course").click()');
     await until(() => m.js('const i = document.getElementById("slide"); return i.naturalWidth === 1920'), 'first slide', 8000);
     assert.equal(await slide(), 1);
     console.log('ok   course: library, slide image');
@@ -124,8 +128,27 @@ function pdf(n) {
     await click('back');
     await until(async () => (await get('list')).includes(`Resume at slide ${left}`), 'resume label', 6000);
     await shot('9-cours');
-    await m.js('document.querySelector("#list button").click()');
+    await m.js('document.querySelector("#list .rename").click()');
+    await shot('12-renommer');
+    await m.js('document.querySelector("#list input").value = "Mon cours à moi"; document.querySelector("#list form").requestSubmit()');
+    await until(async () => (await get('list')).startsWith('Mon cours à moi'), 'renamed, same place', 5000);
+    console.log('ok   course: sorted by date, renamed');
+    const count = () => m.js('return document.querySelectorAll("#list .course").length');
+    await m.js('document.querySelector("#list .delete").click()');
+    await sleep(300);
+    assert.ok(fs.existsSync(course) && await count() === 3, 'one click must not delete');
+    await shot('11-supprimer');
+    await m.js('document.querySelector("#list .delete").click()');
+    await until(async () => await count() === 2 && await visible('undo'), 'deleted', 5000);
+    assert.ok(!fs.existsSync(course));
+    assert.equal(fs.readdirSync(path.join(dir, '.corbeille')).length, 1);
+    await click('undoBtn');
+    await until(async () => (await get('list')).includes(`Resume at slide ${left}`), 'restored with its place', 5000);
+    assert.ok(fs.existsSync(path.join(course, 'sources', 'note.txt')));
+    console.log('ok   course: delete asks first, and can be undone');
+    await m.js('document.querySelector("#list .course").click()');
     await until(async () => (await slide()) === left, 'reopened', 6000);
+    assert.equal(await get('courseTitle'), 'Mon cours à moi');
     await click('play');
     await until(async () => (await slide()) === left + 1, 'voice resumes there', 15000);
     console.log('ok   course: resumes where it stopped');

@@ -68,7 +68,90 @@ function say(text, label, action) {
 // Library
 // ---------------------------------------------------------------------------
 
+function icon(d) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  const line = document.createElementNS(ns, 'path');
+  line.setAttribute('d', d);
+  svg.append(line);
+  return svg;
+}
+
+function renameButton(c) {
+  const b = document.createElement('button');
+  b.className = 'rename';
+  b.append(icon('M4 20h4L19 9l-4-4L4 16zM13 7l4 4'));
+  b.title = t('renameCourse');
+  b.setAttribute('aria-label', `${t('renameCourse')} : ${c.title}`);
+  b.addEventListener('click', () => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    input.value = c.title;
+    input.maxLength = 120;
+    input.setAttribute('aria-label', t('renameCourse'));
+    const ok = document.createElement('button');
+    ok.className = 'primary';
+    ok.textContent = t('save');
+    form.append(input, ok);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') showLibrary(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      ok.disabled = true;
+      let error = '';
+      try { await ask('rename', { slug: c.slug, name: input.value }); } catch (x) { error = x.message; }
+      await showLibrary();
+      if (error) $('libraryNote').textContent = error;
+    });
+    b.closest('li').replaceChildren(form);
+    input.select();
+  });
+  return b;
+}
+
+function trashButton(c) {
+  const b = document.createElement('button');
+  b.className = 'delete';
+  const svg = icon('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13');
+  b.append(svg);
+  b.title = t('deleteCourse');
+  b.setAttribute('aria-label', `${t('deleteCourse')} : ${c.title}`);
+  let timer = null;
+  b.addEventListener('click', () => {
+    if (!timer) { // the first click only asks
+      b.classList.add('sure');
+      b.textContent = t('deleteConfirm');
+      timer = setTimeout(() => { timer = null; b.classList.remove('sure'); b.replaceChildren(svg); }, 4000);
+      return;
+    }
+    clearTimeout(timer);
+    b.disabled = true;
+    deleteCourse(c);
+  });
+  return b;
+}
+
+async function deleteCourse(c) {
+  let gone;
+  try { gone = await ask('trash', { slug: c.slug }); } catch (e) { await showLibrary(); $('libraryNote').textContent = e.message; return; }
+  await saving;
+  const all = await allProgress();
+  const mine = all[c.slug];
+  delete all[c.slug];
+  await browser.storage.local.set({ courseProgress: all });
+  await showLibrary();
+  $('undoText').textContent = t('courseDeleted', c.title);
+  $('undo').hidden = false;
+  $('undoBtn').onclick = async () => {
+    $('undo').hidden = true;
+    try { await ask('restore', { name: gone.name }); } catch (e) { $('libraryNote').textContent = e.message; return; }
+    if (mine) await browser.storage.local.set({ courseProgress: { ...await allProgress(), [c.slug]: mine } });
+    showLibrary();
+  };
+}
+
 async function showLibrary() {
+  $('undo').hidden = true;
   if (playing) await reader('pause').catch(() => {});
   slug = null;
   document.title = `${t('courses')} · Sidepaw`;
@@ -82,8 +165,9 @@ async function showLibrary() {
   $('libraryNote').textContent = courses && courses.length ? '' : t(courses ? 'noCourses' : 'noCourseFolder', root);
   await saving;
   const progress = await allProgress();
-  const when = (c) => (progress[c.slug] && progress[c.slug].updated) || 0;
-  const items = (courses || []).sort((a, b) => when(b) - when(a) || String(b.date).localeCompare(String(a.date))).map((c) => {
+  // Newest course first, by the date it was made.
+  const made = (c) => Date.parse(String(c.date).replace(/([+-]\d\d)$/, '$1:00')) || 0;
+  const items = (courses || []).sort((a, b) => made(b) - made(a) || a.title.localeCompare(b.title)).map((c) => {
     const p = progress[c.slug];
     const make = (tag, text, className) => { const e = document.createElement(tag); e.textContent = text; if (className) e.className = className; return e; };
     const li = document.createElement('li');
@@ -91,16 +175,17 @@ async function showLibrary() {
     const hours = c.minutes >= 60 ? `${Math.floor(c.minutes / 60)} h ${String(c.minutes % 60).padStart(2, '0')}` : `${c.minutes} min`;
     b.append(make('b', c.title),
       make('span', p && p.done ? t('finished') : p && p.slide > 1 ? t('resumeAt', String(p.slide)) : t('startCourse'), 'go'),
-      make('small', `${c.slides} slides, ${hours}`));
+      make('small', `${made(c) ? `${new Date(made(c)).toLocaleDateString(browser.i18n.getUILanguage(), { day: 'numeric', month: 'long', year: 'numeric' })} · ` : ''}${c.slides} slides, ${hours}`));
     if (p && (p.done || p.slide > 1)) {
       const bar = document.createElement('progress');
       bar.max = c.slides;
       bar.value = p.done ? c.slides : p.slide;
       b.append(bar);
     }
+    b.className = 'course';
     b.dataset.slug = c.slug;
     b.addEventListener('click', () => openCourse(c.slug));
-    li.append(b);
+    li.append(b, renameButton(c), trashButton(c));
     return li;
   });
   $('list').replaceChildren(...items);
@@ -156,8 +241,8 @@ async function openCourse(name) {
   if (slug !== name) return;
   say('');
   window.history.replaceState(null, '', `#${name}`);
-  document.title = course.titre;
-  $('courseTitle').textContent = course.titre;
+  document.title = course.nom || course.titre;
+  $('courseTitle').textContent = course.nom || course.titre;
   units = Units.toUnits(course);
   images.clear();
   shownSlide = 0;

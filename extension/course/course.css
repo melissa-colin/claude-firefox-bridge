@@ -25,8 +25,15 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 #library header img { border-radius: 10px; }
 #library h1 { margin: 0; font-size: 28px; }
 #list { list-style: none; padding: 0; display: grid; gap: 10px; }
-#list button { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; width: 100%; padding: 14px 18px; text-align: left; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
-#list button:hover { border-color: var(--accent); }
+#undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px; border: 1px solid var(--accent); border-radius: 11px; }
+#list li { display: flex; align-items: center; gap: 6px; }
+#list form { flex: 1; display: flex; gap: 8px; padding: 12px 0; }
+#list input { flex: 1; min-width: 0; font: inherit; padding: 9px 14px; border: 1px solid var(--accent); border-radius: 11px; background: var(--card); color: var(--text); }
+#list .rename, #list .delete { flex: none; min-width: 40px; height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--soft); }
+#list .rename:hover, #list .delete:hover { background: var(--hover); color: var(--text); }
+#list .delete.sure { color: light-dark(#b3261e, #ff8f85); font-weight: 600; }
+#list .course { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; width: 100%; padding: 14px 18px; text-align: left; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+#list .course:hover { border-color: var(--accent); }
 #list b { font-size: 16px; }
 #list small { color: var(--soft); }
 #list .go { grid-row: span 2; align-self: center; font-weight: 600; }

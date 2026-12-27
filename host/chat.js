@@ -105,6 +105,7 @@ class Chat {
     if (options.folder) options = { ...options, folder: access.checkFolder(options.folder) };
     const bin = findClaude(this.stateDir);
     if (!bin) throw Object.assign(new Error('Claude Code was not found. Run node host/install.js again.'), { chatCode: 'err_claudeNotFound' });
+    if (options.course && !fs.existsSync(courseDir(options.course))) throw Object.assign(new Error('This course was deleted.'), { chatCode: 'err_courseGone' });
     const cwd = options.course ? courseDir(options.course) : options.folder || this.cwd();
     if (cwd === this.cwd()) fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
     const env = { ...process.env, PATH: [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter) };

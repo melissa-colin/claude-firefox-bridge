@@ -492,5 +492,25 @@
  },
  "courseIdea3": {
   "message": "Quiz me on this slide"
+ },
+ "deleteCourse": {
+  "message": "Delete this course"
+ },
+ "courseDeleted": {
+  "message": "\"$TITLE$\" was moved to the trash.",
+  "placeholders": {
+   "title": {
+    "content": "$1"
+   }
+  }
+ },
+ "undo": {
+  "message": "Undo"
+ },
+ "err_courseGone": {
+  "message": "This course was deleted. You can still read the conversation."
+ },
+ "renameCourse": {
+  "message": "Rename this course"
  }
 }

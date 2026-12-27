@@ -37,6 +37,18 @@ test('courses are read from their folder only, and Claude cannot change them', a
   fs.writeFileSync(path.join(d, 'essai', 'contexte.md'), 'But : ZEBRE');
   assert.deepEqual((await courses.listCourses()).courses.map((c) => [c.slug, c.title, c.slides]), [['essai', 'Essai', 3]]);
   for (const slug of ['../essai', '..', '/etc', 'a/b', '']) assert.throws(() => courses.courseDir(slug));
+  for (const slug of ['..', '.corbeille', '', 'casse', 'absent']) await assert.rejects(courses.trashCourse(slug), slug);
+  await courses.renameCourse('essai', '  Mon\n\u202e nom ');
+  assert.equal((await courses.listCourses()).courses[0].title, 'Mon nom');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'essai', 'cours.json'), 'utf8')).titre, 'Essai', 'the text for the voice must not change');
+  await courses.renameCourse('essai', ' ');
+  assert.equal((await courses.listCourses()).courses[0].title, 'Essai');
+  await assert.rejects(courses.renameCourse('../essai', 'x'));
+  const { name } = await courses.trashCourse('essai');
+  assert.equal((await courses.listCourses()).courses.length, 0);
+  for (const bad of ['../essai', 'essai', '..', `../essai.${Date.now()}`]) await assert.rejects(courses.restoreCourse(bad), bad);
+  await courses.restoreCourse(name);
+  assert.equal((await courses.listCourses()).courses.length, 1);
   const args = claudeArgs({ bridge: '/b', stateDir: '/s', session: 'x', course: 'essai' });
   assert.equal(args[args.indexOf('--tools') + 1], 'Read,Grep,Glob');
   assert.match(args[args.indexOf('--system-prompt') + 1], /ZEBRE/);

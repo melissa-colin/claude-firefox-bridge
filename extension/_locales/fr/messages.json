@@ -492,5 +492,25 @@
  },
  "courseIdea3": {
   "message": "Interroge-moi sur cette slide"
+ },
+ "deleteCourse": {
+  "message": "Supprimer ce cours"
+ },
+ "courseDeleted": {
+  "message": "« $TITLE$ » est dans la corbeille.",
+  "placeholders": {
+   "title": {
+    "content": "$1"
+   }
+  }
+ },
+ "undo": {
+  "message": "Annuler"
+ },
+ "err_courseGone": {
+  "message": "Ce cours a été supprimé. Tu peux encore lire la conversation."
+ },
+ "renameCourse": {
+  "message": "Renommer ce cours"
  }
 }

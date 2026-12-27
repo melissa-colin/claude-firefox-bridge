@@ -20,6 +20,15 @@
  "copied": {
   "message": "Copié"
  },
+ "queued": {
+  "message": "En attente de la fin de la réponse"
+ },
+ "sendLater": {
+  "message": "Envoyer après cette réponse"
+ },
+ "unqueue": {
+  "message": "Retirer"
+ },
  "newChat": {
   "message": "Nouvelle conversation"
  },

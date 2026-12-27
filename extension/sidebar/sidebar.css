@@ -80,6 +80,13 @@ code { font: 12.5px/1.5 ui-monospace, monospace; }
 
 form { margin: 0 10px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
 form:focus-within { border-color: var(--accent); }
+#queue { margin: 0 10px 8px; padding: 8px 6px 6px 14px; border: 1px dashed var(--line); border-radius: 12px; max-height: 30vh; overflow-y: auto; }
+#queue h2 { margin: 0; font-size: 12px; font-weight: 500; color: var(--soft); }
+#queueList { list-style: none; margin: 0; padding: 0; }
+#queueList li { display: flex; align-items: center; gap: 6px; }
+#queueList span { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#queueList button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--soft); font-size: 17px; line-height: 1; }
+#queueList button:hover { background: var(--hover); color: var(--text); }
 textarea { display: block; width: 100%; min-height: 44px; max-height: 200px; resize: none; padding: 12px 14px 4px; border: 0; background: transparent; outline: none; }
 textarea::placeholder, #search::placeholder { color: var(--soft); opacity: 1; }
 #bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px; }

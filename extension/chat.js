@@ -12,6 +12,7 @@ const MAX_CONVERSATIONS = 200;
 // that this one goes on with, as a copy. folder: what Claude may use on the computer, or null.
 const newConversation = () => ({ id: crypto.randomUUID(), title: '', items: [], session: null, sessions: [], from: null, folder: null, course: null });
 const chat = { ...newConversation(), busy: false, approval: null };
+let queue = []; // messages written during a reply: { id, text, model, prefix, from }, from being the sidebar
 const sidebars = new Set();
 const approvedSites = new Set();
 let models = [];
@@ -34,7 +35,7 @@ function chatChanged() {
 function chatState() {
   return {
     id: chat.id, title: chat.title, items: chat.items, busy: chat.busy, status: state.status, error: state.error,
-    folder: chat.folder, course: chat.course,
+    folder: chat.folder, course: chat.course, queue: queue.map(({ id, text }) => ({ id, text })),
     approval: chat.approval && {
       site: chat.approval.site, action: chat.approval.action, login: chat.approval.login, tool: chat.approval.tool,
     },
@@ -82,6 +83,7 @@ function migrate({ started, ...c }) {
 
 // Leaves the current conversation, which is already saved.
 function switchTo(conversation) {
+  returnQueue();
   if (chat.busy) onChatEvent({ kind: 'done' });
   if (chat.approval && chat.approval.tool) answerApproval('no');
   current = null;
@@ -160,10 +162,12 @@ function onChatEvent(e) {
     if (chat.approval && chat.approval.source === 'chat') answerApproval('no');
     for (const i of chat.items) if (i.role === 'tool' && i.state === 'running') i.state = 'error';
     if (e.error || e.code) chat.items.push({ role: 'error', text: e.error || '', code: e.code });
-    tellCourse({ event: 'replied', failed: !!(e.error || e.code) });
+    if (e.error || e.code) returnQueue();
+    if (!queue.length) tellCourse({ event: 'replied', failed: !!(e.error || e.code) });
     if (e.code === 'err_sessionLost') Object.assign(chat, { session: null, from: null });
     saveConversation();
-    if (wantedCourse) openCourseChat(wantedCourse);
+    if (queue.length) sendChat(queue.shift());
+    else if (wantedCourse) openCourseChat(wantedCourse);
   }
   chatChanged();
 }
@@ -174,8 +178,38 @@ function chatHostGone() {
   approvedSites.clear();
 }
 
-async function sendChat({ text, model, windowId, withTab }) {
-  if (chat.busy || !String(text || '').trim()) return;
+// What Claude is told about the page, or the slide, on screen when the message is written.
+async function screenPrefix({ windowId, withTab }) {
+  const course = coursePrefix();
+  if (!withTab) return course;
+  const [tab] = await browser.tabs.query({ active: true, windowId });
+  if (!tab || !/^https?:/.test(tab.url) || isBlocked(tab.url)) return course;
+  await addClaudeTab(tab);
+  // Only the site name: the title is written by the page, so it stays out of the user's message.
+  return `[Firefox: active tab tabId=${tab.id} on ${Policy.hostOf(tab.url)}]\n${course}`;
+}
+
+// Sent now, or after the reply in progress.
+function writeChat({ text, model, windowId, withTab }, from) {
+  if (!String(text || '').trim()) return;
+  const message = { id: crypto.randomUUID(), text, model, prefix: screenPrefix({ windowId, withTab }), from };
+  message.prefix.catch(() => {}); // seen when it is sent
+  if (!chat.busy) { sendChat(message); return; }
+  queue.push(message);
+  chatChanged();
+}
+
+// Waiting messages are not lost when the reply is stopped, fails or is left: back to where they were written.
+function returnQueue() {
+  const waiting = queue;
+  queue = [];
+  for (const { text, from } of waiting) {
+    const to = sidebars.has(from) ? from : [...sidebars][0];
+    if (to) to.postMessage({ returned: text });
+  }
+}
+
+async function sendChat({ text, model, prefix: screen }) {
   chat.items.push({ role: 'user', text });
   if (!chat.title) chat.title = Policy.clip(text.replace(/\s+/g, ' ').trim(), 80);
   if (!port || state.status !== 'connected') {
@@ -186,15 +220,7 @@ async function sendChat({ text, model, windowId, withTab }) {
   chat.busy = true;
   saveConversation();
   chatChanged();
-  let prefix = '';
-  if (withTab) {
-    const [tab] = await browser.tabs.query({ active: true, windowId });
-    if (tab && /^https?:/.test(tab.url) && !isBlocked(tab.url)) {
-      await addClaudeTab(tab);
-      // Only the site name: the title is written by the page, so it stays out of the user's message.
-      prefix = `[Firefox: active tab tabId=${tab.id} on ${Policy.hostOf(tab.url)}]\n`;
-    }
-  }
+  const prefix = await screen.catch(() => ''); // the tab was closed meanwhile
   if (chat.id !== id || !chat.busy) return; // left meanwhile
   if (!port) { onChatEvent({ kind: 'done', code: 'err_hostGone' }); return; }
   // Same folder: go on with the session. Another folder: go on with a copy of it there.
@@ -202,7 +228,7 @@ async function sendChat({ text, model, windowId, withTab }) {
   const place = course ? `course:${course}` : folder;
   const same = session && session.folder === place;
   current = { id: same ? session.id : crypto.randomUUID(), folder: place };
-  port.postMessage({ type: 'chat', op: 'send', text: prefix + coursePrefix() + text, model, session: current.id, from: session ? session.id : chat.from, folder, course });
+  port.postMessage({ type: 'chat', op: 'send', text: prefix + text, model, session: current.id, from: session ? session.id : chat.from, folder, course });
 }
 
 function setFolder(folder) {
@@ -227,8 +253,13 @@ browser.runtime.onConnect.addListener((p) => {
   sidebars.add(p);
   p.onDisconnect.addListener(() => sidebars.delete(p));
   p.onMessage.addListener((msg) => {
-    if (msg.op === 'send') sendChat(msg);
-    else if (msg.op === 'stop') {
+    if (msg.op === 'send') writeChat(msg, p);
+    else if (msg.op === 'unqueue') {
+      queue = queue.filter((q) => q.id !== msg.id);
+      chatChanged();
+    } else if (msg.op === 'stop') {
+      returnQueue();
+      chatChanged();
       answerApproval('no');
       if (port) port.postMessage({ type: 'chat', op: 'stop' });
     } else if (msg.op === 'reset') switchTo({ ...newConversation(), course: msg.inCourse && courseNow ? courseNow.slug : null });

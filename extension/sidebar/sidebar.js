@@ -18,6 +18,7 @@ function connect() {
     if (m.history) { history = m.history; renderHistory(); }
     if (m.external) { external = m.external; renderHistory(); renderFolders(); }
     if (m.notice) showNotice(m.notice);
+    if (m.returned) { $('text').value = [$('text').value.trim(), m.returned].filter(Boolean).join('\n\n'); grow(); }
     if (m.models) renderModels(m.models);
     if (m.view) { view = m.view; render(); }
   });
@@ -98,7 +99,9 @@ function render() {
   $('offline').textContent = `${t('notConnected')}${view.error ? ` ${view.error}` : ''}`;
   renderFolders();
   renderCourse();
-  $('send').hidden = view.busy;
+  showSend();
+  const queueKey = JSON.stringify(view.queue || []);
+  if ($('queue').dataset.key !== queueKey) { $('queue').dataset.key = queueKey; renderQueue(); }
   $('stop').hidden = !view.busy;
   $('approval').hidden = !view.approval;
   if (view.approval) {
@@ -193,22 +196,47 @@ async function showTab() {
 }
 
 function send(text) {
-  if (!text.trim() || view.busy) return;
+  if (!text.trim()) return;
   port.postMessage({ op: 'send', text: text.trim(), model: $('model').value, windowId, withTab: $('withTab').checked && !$('withTab').disabled && !view.course });
   $('log').scrollTop = $('log').scrollHeight;
 }
 
 function submit() {
-  if (view.busy) return;
   send($('text').value);
   $('text').value = '';
   grow();
+}
+
+// During a reply, a message can be sent too: it waits for its turn.
+function showSend() {
+  $('send').hidden = view.busy && !$('text').value.trim();
+  const label = t(view.busy ? 'sendLater' : 'send');
+  $('send').title = label;
+  $('send').setAttribute('aria-label', label);
+}
+
+function renderQueue() {
+  const waiting = view.queue || [];
+  $('queue').hidden = !waiting.length;
+  $('queueList').replaceChildren(...waiting.map(({ id, text }) => {
+    const row = make('li');
+    const line = make('span', '', text);
+    line.title = text;
+    const del = make('button', '', '×');
+    del.type = 'button';
+    del.title = t('unqueue');
+    del.setAttribute('aria-label', `${t('unqueue')} : ${text}`);
+    del.addEventListener('click', () => port.postMessage({ op: 'unqueue', id }));
+    row.append(line, del);
+    return row;
+  }));
 }
 
 function grow() {
   const el = $('text');
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
+  showSend();
 }
 
 // ---------------------------------------------------------------------------

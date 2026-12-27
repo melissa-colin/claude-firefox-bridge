@@ -7,7 +7,9 @@ let port = null;
 let reconnectTimer = null;
 let reconnectDelay = 2000;
 const state = { status: 'off', error: null, hostVersion: null };
-const settings = { enabled: true, allTabs: false };
+const settings = { enabled: true, allTabs: false, realInput: true, blocked: Policy.DEFAULT_BLOCKED };
+const isBlocked = (url) => Policy.isBlocked(url, settings.blocked);
+Capture.setBlocked(isBlocked);
 
 // Tabs Claude may use: the ones it opened, and the ones the user shared.
 const claudeTabs = new Set();
@@ -40,6 +42,7 @@ function connect() {
   p.onDisconnect.addListener(() => {
     const err = p.error && p.error.message;
     if (port === p) port = null;
+    hostGone();
     if (!settings.enabled) {
       setState('off');
       return;
@@ -64,6 +67,7 @@ function disconnect() {
     const p = port;
     port = null;
     p.disconnect();
+    hostGone();
   }
   setState('off');
 }
@@ -75,12 +79,38 @@ function onHostMessage(p, msg) {
     setState('connected');
   } else if (msg.type === 'status' && msg.error) {
     setState('error', msg.error);
+  } else if (msg.type === 'chat') {
+    onChatEvent(msg.event);
+  } else if (msg.type === 'realKeyDone') {
+    const waiting = realKeys.get(msg.id);
+    realKeys.delete(msg.id);
+    if (waiting) msg.error ? waiting.reject(new Error(msg.error)) : waiting.resolve();
   } else if (msg.type === 'request') {
-    handleRequest(msg.method, msg.params || {}).then(
+    const run = msg.source === 'chat' ? handleChatRequest : handleRequest;
+    run(msg.method, msg.params || {}).then(
       (result) => p.postMessage({ type: 'response', id: msg.id, result }),
       (e) => p.postMessage({ type: 'response', id: msg.id, error: e.message || String(e) })
     );
   }
+}
+
+// Real key presses, made by the bridge program.
+const realKeys = new Map();
+let nextRealKey = 1;
+
+function sendRealKey(key) {
+  if (!port) return Promise.reject(new Error('The bridge program is not connected.'));
+  return new Promise((resolve, reject) => {
+    const id = nextRealKey++;
+    realKeys.set(id, { resolve, reject });
+    port.postMessage({ type: 'realKey', id, key });
+  });
+}
+
+function hostGone() {
+  for (const p of realKeys.values()) p.reject(new Error('The bridge program stopped.'));
+  realKeys.clear();
+  chatHostGone();
 }
 
 // ---------------------------------------------------------------------------
@@ -89,11 +119,13 @@ function onHostMessage(p, msg) {
 
 async function addClaudeTab(tab) {
   claudeTabs.add(tab.id);
+  await Capture.start(tab.id);
   await markTab(tab.id);
 }
 
 async function removeClaudeTab(id) {
   claudeTabs.delete(id);
+  Capture.stop(id);
   await browser.browserAction.setBadgeText({ tabId: id, text: null }).catch(() => {});
 }
 
@@ -139,7 +171,7 @@ async function addToGroup(tab) {
   }
 }
 
-browser.tabs.onRemoved.addListener((id) => claudeTabs.delete(id));
+browser.tabs.onRemoved.addListener((id) => { claudeTabs.delete(id); Capture.stop(id); });
 browser.tabs.onUpdated.addListener((id, change) => {
   // Firefox clears per-tab badges on navigation.
   if (change.status && claudeTabs.has(id)) markTab(id);
@@ -158,15 +190,22 @@ async function getTab(tabId) {
       'or ask the user to share the tab from the Browser Bridge toolbar button.'
     );
   }
+  let tab;
   try {
-    return await browser.tabs.get(tabId);
+    tab = await browser.tabs.get(tabId);
   } catch {
     claudeTabs.delete(tabId);
     throw new Error(`Tab ${tabId} does not exist any more.`);
   }
+  if (isBlocked(tab.url)) throw new Error(BLOCKED_MESSAGE);
+  await Capture.start(tabId);
+  return tab;
 }
 
+const BLOCKED_MESSAGE = 'The user has blocked this site for Claude. Do not try another way to reach it.';
+
 function describeTab(t) {
+  if (isBlocked(t.url)) return { tabId: t.id, title: '(blocked site)', url: '(hidden)', active: t.active, blocked: true };
   return { tabId: t.id, title: t.title, url: t.url, active: t.active, windowId: t.windowId, loading: t.status === 'loading' };
 }
 
@@ -178,6 +217,7 @@ function normalizeUrl(url) {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Only http and https URLs are allowed.');
   }
+  if (isBlocked(parsed.href)) throw new Error(BLOCKED_MESSAGE);
   return parsed.href;
 }
 
@@ -199,9 +239,23 @@ async function waitForLoad(tabId, timeout = LOAD_TIMEOUT_MS) {
 // Page actions (run by content.js inside the page)
 // ---------------------------------------------------------------------------
 
-async function inPage(tab, cmd, args) {
+// Refs look like "e3" in the main page and "f12:e3" in the iframe whose Firefox id is 12.
+function frameOf(args) {
+  const m = /^\[?f(\d+):/.exec(args.ref || '') || /^f(\d+)$/.exec(args.frame || '');
+  if (args.frame && !m) throw new Error(`Unknown frame ${args.frame}. Use a frame id from read_page, for example "f12".`);
+  return m ? Number(m[1]) : 0;
+}
+
+async function inPage(tab, cmd, args, frameId = frameOf(args)) {
+  if (frameId) {
+    const frame = await browser.webNavigation.getFrame({ tabId: tab.id, frameId }).catch(() => null);
+    if (!frame) throw new Error(`Frame f${frameId} is gone. Call read_page again.`);
+    if (isBlocked(frame.url)) throw new Error(BLOCKED_MESSAGE);
+  }
   try {
-    await browser.tabs.executeScript(tab.id, { file: '/content.js' });
+    const where = { frameId, matchAboutBlank: true, runAt: 'document_end' };
+    await browser.tabs.executeScript(tab.id, { file: '/policy.js', ...where });
+    await browser.tabs.executeScript(tab.id, { file: '/content.js', ...where });
   } catch (e) {
     throw new Error(
       `Cannot access this page (${tab.url}). Firefox does not let extensions use about: pages, ` +
@@ -210,13 +264,42 @@ async function inPage(tab, cmd, args) {
   }
   let res;
   try {
-    res = await browser.tabs.sendMessage(tab.id, { claudeBridge: true, cmd, args }, { frameId: 0 });
+    res = await browser.tabs.sendMessage(tab.id, { claudeBridge: true, cmd, args, frame: frameId ? `f${frameId}:` : '' }, { frameId });
   } catch (e) {
     throw new Error(`The page did not answer, possibly because it navigated away. Details: ${e.message}`);
   }
   if (!res) throw new Error('The page did not answer.');
   if (!res.ok) throw new Error(res.error);
   return res.result;
+}
+
+const MAX_FRAMES = 15;
+
+// The main page, then each visible iframe under its own heading.
+async function readAll(tab, args) {
+  const limit = Math.max(1000, Number(args.maxChars) || 20000);
+  let out = await inPage(tab, 'read', args);
+  if (args.frame || args.selector) return out;
+  const frames = (await browser.webNavigation.getAllFrames({ tabId: tab.id })).filter((f) => f.frameId !== 0);
+  for (const f of frames.slice(0, MAX_FRAMES)) {
+    const room = limit - out.length;
+    if (room < 200) return `${out}\n… (more iframes not shown: read them with frame, for example "f${f.frameId}")`;
+    if (isBlocked(f.url)) { out += `\n\n--- iframe f${f.frameId}: blocked site ---`; continue; }
+    const text = await inPage(tab, 'read', { ...args, maxChars: room, inFrame: true }, f.frameId).catch(() => null);
+    if (text) out += `\n\n--- iframe f${f.frameId}: ${Policy.redactUrl(f.url)} ---\n${text}`;
+  }
+  return out;
+}
+
+// Presses a real key on an element, after checking that the focus is on it.
+async function realPress(tab, args, key) {
+  if (!settings.realInput) throw new Error('The user has switched off real key presses in the Browser Bridge popup.');
+  await browser.tabs.update(tab.id, { active: true });
+  await browser.windows.update(tab.windowId, { focused: true });
+  const ready = await inPage(tab, 'focusForReal', { ...args, key });
+  await getTab(tab.id);
+  await sendRealKey(ready.key);
+  return { result: `pressed a real ${ready.key === ' ' ? 'Space' : ready.key} key on ${ready.element}` };
 }
 
 // After a click or Enter, the page may start loading a new URL.
@@ -246,10 +329,13 @@ const handlers = {
 
   async tab_open({ url, active = true }) {
     const href = normalizeUrl(url);
-    const tab = await browser.tabs.create({ url: href === 'about:blank' ? undefined : href, active });
+    // Blank first, so that recording is ready before the page loads.
+    const tab = await browser.tabs.create({ url: 'about:blank', active });
     await addClaudeTab(tab);
     await addToGroup(tab);
-    return href === 'about:blank' ? describeTab(await browser.tabs.get(tab.id)) : waitForLoad(tab.id);
+    if (href === 'about:blank') return describeTab(await browser.tabs.get(tab.id));
+    await browser.tabs.update(tab.id, { url: href });
+    return waitForLoad(tab.id);
   },
 
   async tab_close({ tabId }) {
@@ -269,12 +355,12 @@ const handlers = {
   },
 
   async read_page(args) {
-    return inPage(await getTab(args.tabId), 'read', args);
+    return readAll(await getTab(args.tabId), args);
   },
 
   async click(args) {
     const tab = await getTab(args.tabId);
-    const result = await inPage(tab, 'click', args);
+    const result = args.real ? await realPress(tab, args) : await inPage(tab, 'click', args);
     return { ...result, tab: await settle(tab.id) };
   },
 
@@ -286,7 +372,7 @@ const handlers = {
 
   async press_key(args) {
     const tab = await getTab(args.tabId);
-    const result = await inPage(tab, 'key', args);
+    const result = args.real ? await realPress(tab, args, String(args.key)) : await inPage(tab, 'key', args);
     return { ...result, tab: await settle(tab.id) };
   },
 
@@ -310,10 +396,20 @@ const handlers = {
     return inPage(await getTab(args.tabId), 'setFile', args);
   },
 
+  async read_console(args) {
+    const tab = await getTab(args.tabId);
+    return Capture.readConsole(tab.id, args);
+  },
+
+  async read_network(args) {
+    const tab = await getTab(args.tabId);
+    return Capture.readNetwork(tab.id, args);
+  },
+
   async screenshot({ tabId }) {
     const tab = await getTab(tabId);
     // Remove our own highlight boxes so they do not cover the page.
-    await inPage(tab, 'clearFlashes', {}).catch(() => {});
+    await inPage(tab, 'clearFlashes', {}, 0).catch(() => {});
     let dataUrl;
     try {
       dataUrl = await browser.tabs.captureTab(tab.id, { format: 'jpeg', quality: 80, scale: 1 });
@@ -335,9 +431,14 @@ async function handleRequest(method, params) {
 // ---------------------------------------------------------------------------
 
 browser.runtime.onMessage.addListener(async (msg, sender) => {
+  if (sender.id === browser.runtime.id && msg.cmd === 'consoleStart') return Capture.watches(sender);
+  if (sender.id === browser.runtime.id && sender.tab && msg.cmd === 'console') {
+    Capture.onConsole(sender, msg.entries);
+    return undefined;
+  }
   // Only our own popup may talk to the background page. Content scripts
   // answer requests but never send commands.
-  if (sender.id !== browser.runtime.id || sender.tab) return undefined;
+  if (sender.id !== browser.runtime.id || !String(sender.url).startsWith(browser.runtime.getURL('popup/'))) return undefined;
   switch (msg.cmd) {
     case 'getState': {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
@@ -345,7 +446,7 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
         ...state,
         settings,
         tabCount: claudeTabs.size,
-        currentTab: tab ? { id: tab.id, url: tab.url, shared: claudeTabs.has(tab.id) } : null,
+        currentTab: tab ? { id: tab.id, url: tab.url, shared: claudeTabs.has(tab.id), blocked: isBlocked(tab.url) } : null,
       };
     }
     case 'setEnabled':
@@ -356,6 +457,14 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
     case 'setAllTabs':
       settings.allTabs = !!msg.value;
       await browser.storage.local.set({ allTabs: settings.allTabs });
+      return true;
+    case 'setRealInput':
+      settings.realInput = !!msg.value;
+      await browser.storage.local.set({ realInput: settings.realInput });
+      return true;
+    case 'setBlocked':
+      settings.blocked = Policy.parseList(msg.value);
+      await browser.storage.local.set({ blocked: settings.blocked });
       return true;
     case 'shareTab': {
       const tab = await browser.tabs.get(msg.tabId);
@@ -372,12 +481,14 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
   return undefined;
 });
 
-// Content scripts must never be able to reach the bridge, and neither can
+// Content scripts can only add console messages, never send commands. Neither can
 // other extensions: there is no runtime.onMessageExternal listener.
 
 (async () => {
-  const stored = await browser.storage.local.get(['enabled', 'allTabs']);
+  const stored = await browser.storage.local.get(['enabled', 'allTabs', 'realInput', 'blocked']);
   if (typeof stored.enabled === 'boolean') settings.enabled = stored.enabled;
   if (typeof stored.allTabs === 'boolean') settings.allTabs = stored.allTabs;
+  if (typeof stored.realInput === 'boolean') settings.realInput = stored.realInput;
+  if (Array.isArray(stored.blocked)) settings.blocked = stored.blocked;
   if (settings.enabled) connect();
 })();

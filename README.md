@@ -1,4 +1,13 @@
-# Browser Bridge for Claude Code
+# Browser Bridge+ for Claude Code
+
+A fork of [pies/claude-firefox-bridge](https://github.com/pies/claude-firefox-bridge) by Michał T, which adds:
+
+- **A chat sidebar** (`Alt+Shift+K`). It runs your own `claude` command with no shell and no file access, only the browser tools. It asks before Claude acts on a new site.
+- **Console and network**: `read_console` and `read_network`.
+- **Iframes**: read, click and type inside them, also when they come from another site.
+- **Real key presses** (Linux, needs `xdotool`): `real: true` on `click` and `press_key`, for sites that ignore simulated events.
+- **Blocked sites**: banks, payment, health and password managers are off limits by default. Edit the list in the popup.
+- **Hidden data**: valid IBANs and card numbers in page text, and secrets in logged URLs. Screenshots are not filtered.
 
 Lets [Claude Code](https://claude.com/claude-code) use your Firefox. Claude can open pages, read them, click, type, fill forms and take screenshots, in your real browser, with your sign-ins.
 
@@ -33,12 +42,11 @@ Claude Code also tells Claude to treat page content as untrusted, and to ask you
 
 You need Firefox 140 or later, Node.js 20 or later, and Claude Code. Linux and macOS are tested. Windows should work, but is not tested yet.
 
-1. Install the extension from [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/browser-bridge-for-claude-code/).
-   If the listing is not there, load the extension yourself: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and choose `extension/manifest.json` from the folder you clone in step 2. Firefox removes a temporary add-on when it closes.
+1. Load the extension: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and choose `extension/manifest.json` from the folder you clone in step 2. Firefox removes a temporary add-on when it closes. To keep it, [sign your copy](#signing).
 2. Install the bridge:
 
    ```sh
-   git clone https://github.com/pies/claude-firefox-bridge.git
+   git clone https://github.com/melissa-colin/claude-firefox-bridge.git
    cd claude-firefox-bridge
    node host/install.js
    ```
@@ -68,6 +76,8 @@ To remove the bridge, run `node host/install.js --uninstall`.
 | `scroll` | Scrolls the page or an element, or scrolls an element into view |
 | `wait_for` | Waits until text or an element appears or disappears |
 | `set_file` | Attaches a local file to a file upload field, only from folders you allow |
+| `read_console` | Lists console messages and uncaught errors |
+| `read_network` | Lists requests: method, URL, status, duration, size. Never headers, cookies or bodies |
 | `screenshot` | Takes a screenshot of the visible part of a tab |
 
 ### Uploading files
@@ -84,21 +94,32 @@ Ask Claude something like: *"Open the Firefox tab with my Jira board and list th
 
 ## Limits
 
-- Clicks and key presses are simulated events. Most sites accept them. A few sites ignore events that were not made by a real person.
-- Content inside iframes cannot be read or used.
+- Clicks and key presses are simulated events by default. With `real: true`, a real Enter or Space key press activates the element. Firefox must be the active window, and the element must accept the keyboard focus.
+- Console and network recording starts when a tab is opened by Claude or shared.
 - Only one Firefox profile can be connected at a time.
 - Firefox does not let extensions use `about:` pages, `addons.mozilla.org` and some other protected pages.
 
 ## Development
 
 ```sh
-npm test                 # tests the bridge with a simulated extension
+npm test                 # quick tests, without Firefox
+FIREFOX_BIN=/path/to/firefox npm run test:e2e   # in a separate Firefox on a virtual screen (needs Xvfb, xdotool and a claude login)
 npm run lint             # Mozilla's add-on linter
 npm run start:firefox    # runs Firefox with the extension loaded temporarily
 npm run build            # builds the .zip for addons.mozilla.org
 ```
 
 Run `node host/install.js` once first, so Firefox can find the bridge.
+
+### Signing
+
+Firefox only keeps signed extensions. Create API keys at <https://addons.mozilla.org/developers/addon/api/key/>, then:
+
+```sh
+WEB_EXT_API_KEY=... WEB_EXT_API_SECRET=... npm run sign
+```
+
+This sends the extension to Mozilla as an unlisted add-on (not public), and puts a signed `.xpi` in `dist/`. Open it with Firefox. Increase `version` in `extension/manifest.json` before each new signature.
 
 If you publish your own copy of the extension, give it a new ID in `extension/manifest.json` (`browser_specific_settings.gecko.id`) and in `EXTENSION_ID` in `host/install.js`. Firefox starts the bridge only for the ID that `install.js` registers.
 

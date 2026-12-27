@@ -9,6 +9,9 @@ When Claude Code asks for it, the extension reads the tabs that Claude may use: 
 - the page title and URL
 - the page text and its links, buttons and form fields (never the values of password fields)
 - screenshots of the visible part of the tab
+- console messages, and the method, URL, status and timing of network requests (never headers, cookies or bodies)
+
+It never reads the sites in your blocked list. It hides valid IBANs and card numbers in text, but not in screenshots.
 
 ## Where the data goes
 
@@ -16,8 +19,8 @@ The extension sends this data only to the bridge program on your own computer. T
 
 ## What is stored
 
-The extension stores two settings in Firefox: whether the bridge is switched on, and whether Claude may use all tabs. It stores no page content and no history.
+The extension stores its settings in Firefox: the switches of the popup, the blocked sites and the chat model. Chat messages and logs stay in memory and are lost when Firefox closes.
 
 ## Contact
 
-Open an issue at https://github.com/pies/claude-firefox-bridge/issues.
+Open an issue at https://github.com/melissa-colin/claude-firefox-bridge/issues.

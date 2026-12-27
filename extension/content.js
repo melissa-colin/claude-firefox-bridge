@@ -14,6 +14,7 @@
   const refToEl = new Map();
   const elToRef = new WeakMap();
   let nextRef = 1;
+  let framePrefix = ''; // "f12:" inside an iframe, given by the background page
 
   function refFor(el) {
     let ref = elToRef.get(el);
@@ -27,7 +28,7 @@
 
   function resolve({ ref, selector, x, y }, { optional = false } = {}) {
     if (ref) {
-      const el = refToEl.get(String(ref).replace(/^\[|\]$/g, ''));
+      const el = refToEl.get(String(ref).replace(/^\[|\]$/g, '').replace(/^f\d+:/, ''));
       if (!el) throw new Error(`Unknown ref ${ref}. Call read_page to get current refs.`);
       if (!el.isConnected) throw new Error(`Ref ${ref} is stale (the element is gone). Call read_page again.`);
       return el;
@@ -147,7 +148,7 @@
 
   function describe(el, role) {
     role = role || roleOf(el) || el.localName;
-    let line = `[${refFor(el)}] ${role}`;
+    let line = `[${framePrefix}${refFor(el)}] ${role}`;
     const name = nameOf(el);
     if (name) line += ` "${name}"`;
     if (role === 'link' && el.getAttribute('href')) line += ` -> ${clean(shortUrl(el.getAttribute('href')), 120)}`;
@@ -222,7 +223,7 @@
         if (!visible(el)) return;
         if (el.localName === 'iframe' || el.localName === 'frame') {
           flush();
-          if (!q) lines.push(`[frame ${clean(shortUrl(el.src || ''), 100)}] (contents not readable)`);
+          if (!q) lines.push(`[frame ${clean(shortUrl(el.src || ''), 100)}] (see the iframe sections below)`);
           return;
         }
         const heading = /^h([1-6])$/.exec(el.localName);
@@ -265,7 +266,8 @@
     return lines;
   }
 
-  function read({ mode = 'outline', selector, query, maxChars = 20000 }) {
+  function read({ mode = 'outline', selector, query, maxChars = 20000, inFrame = false }) {
+    if (inFrame && (innerWidth < 30 || innerHeight < 20)) return null; // hidden or tracking iframe
     const root = selector ? document.querySelector(selector) : document.body || document.documentElement;
     if (!root) throw new Error(`No element matches the selector ${selector}`);
     const header = [
@@ -275,13 +277,14 @@
       '',
     ].join('\n');
     let body = mode === 'text' ? (root.innerText || '').replace(/\n{3,}/g, '\n\n').trim() : outline(root, query).join('\n');
+    if (inFrame && !body) return null;
     if (query && !body) body = `Nothing on the page matches "${query}".`;
     const limit = Math.max(1000, Number(maxChars) || 20000);
     if (body.length > limit) {
       body = body.slice(0, limit) +
         `\n… (cut off, ${body.length - limit} more characters. Use selector or query, or scroll and read again.)`;
     }
-    return header + body;
+    return inFrame ? body : header + body;
   }
 
   // -------------------------------------------------------------------------
@@ -431,6 +434,33 @@
     return { result: `pressed ${name}`, focused: active && active !== document.body ? describe(active) : null };
   }
 
+  // Focuses the element and waits until Firefox really has the focus on it, so that a real key
+  // press cannot go somewhere else. Returns the key that activates it.
+  async function focusForReal(args) {
+    const el = args.key && !args.ref && !args.selector ? document.activeElement : resolve(args);
+    const KEYS = ['Enter', ' ', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    if (args.key && !KEYS.includes(args.key)) throw new Error(`Real key presses only support: ${KEYS.map((k) => (k === ' ' ? 'space' : k)).join(', ')}.`);
+    if (!args.key && args.double) throw new Error('A real double-click is not possible.');
+    centerOf(el);
+    flash(el);
+    const root = el.getRootNode();
+    const start = Date.now();
+    for (;;) {
+      el.focus({ preventScroll: true });
+      if (root.activeElement !== el && el !== document.body) {
+        throw new Error(`${describe(el)} cannot take the keyboard focus, so a real key press cannot reach it. Use a normal click, or a button or link inside it.`);
+      }
+      if (document.hasFocus() && document.visibilityState === 'visible') break;
+      if (Date.now() - start > 20000) {
+        throw new Error('Firefox is not the active window. Ask the user to click in the page, then try again.');
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    const role = roleOf(el);
+    const key = args.key || (['checkbox', 'radio', 'switch'].includes(role) ? ' ' : 'Enter');
+    return { key, element: describe(el) };
+  }
+
   function selectOption(args) {
     const el = resolve(args);
     if (el.localName !== 'select') throw new Error(`${describe(el)} is not a <select>. Click it and pick the option instead.`);
@@ -505,14 +535,15 @@
     throw new Error(`Timed out after ${timeoutMs} ms waiting for ${selector || JSON.stringify(text)} to ${gone ? 'disappear' : 'appear'}.`);
   }
 
-  const commands = { clearFlashes, read, click, type, key: pressKey, select: selectOption, setFile, scroll, waitFor };
+  const commands = { clearFlashes, read, click, type, key: pressKey, focusForReal, select: selectOption, setFile, scroll, waitFor };
 
   browser.runtime.onMessage.addListener((msg, sender) => {
     if (!msg || !msg.claudeBridge || sender.id !== browser.runtime.id) return undefined;
     const fn = commands[msg.cmd];
+    framePrefix = msg.frame || '';
     if (!fn) return Promise.resolve({ ok: false, error: `Unknown page command ${msg.cmd}` });
     return Promise.resolve()
       .then(() => fn(msg.args || {}))
-      .then((result) => ({ ok: true, result }), (e) => ({ ok: false, error: e.message || String(e) }));
+      .then((result) => ({ ok: true, result: Policy.redactDeep(result) }), (e) => ({ ok: false, error: e.message || String(e) }));
   });
 })();

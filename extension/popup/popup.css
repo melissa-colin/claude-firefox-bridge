@@ -18,3 +18,6 @@ button:disabled { opacity: .5; cursor: default; }
 #reconnect { margin-top: 8px; }
 footer { margin-top: 4px; }
 a { color: var(--accent); }
+textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font: 12px ui-monospace, monospace; }
+summary { cursor: pointer; }
+[hidden] { display: none !important; }

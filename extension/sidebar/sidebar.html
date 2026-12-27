@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Claude</title>
+  <link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+  <header>
+    <span id="dot" class="dot"></span>
+    <select id="model" title="Modèle, pris en compte à la prochaine conversation">
+      <option value="">Modèle par défaut</option>
+      <option value="opus">Opus</option>
+      <option value="sonnet">Sonnet</option>
+      <option value="haiku">Haiku</option>
+    </select>
+    <button id="reset" title="Efface la conversation et les autorisations">Nouvelle conversation</button>
+  </header>
+  <main id="log" aria-live="polite"></main>
+  <p id="busy" class="note" hidden>Claude travaille…</p>
+  <section id="approval" hidden>
+    <p><b>Autoriser Claude à <span id="action"></span> sur <span id="site"></span> ?</b></p>
+    <div>
+      <button data-answer="once" class="primary">Une fois</button>
+      <button data-answer="always">Pour cette conversation</button>
+      <button data-answer="no">Refuser</button>
+    </div>
+  </section>
+  <form id="form">
+    <textarea id="text" rows="3" placeholder="Demande quelque chose à Claude…"></textarea>
+    <label id="tabRow"><input type="checkbox" id="withTab" checked> <span id="tabName"></span></label>
+    <button id="send" class="primary">Envoyer</button>
+    <button id="stop" type="button" hidden>Arrêter</button>
+  </form>
+  <script src="../policy.js"></script>
+  <script src="markdown.js"></script>
+  <script src="sidebar.js"></script>
+</body>
+</html>

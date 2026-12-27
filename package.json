@@ -1,16 +1,20 @@
 {
   "name": "claude-firefox-bridge",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Let Claude Code control the Firefox tabs you give it, through a Firefox extension and a local MCP server.",
   "license": "MIT",
   "private": true,
-  "repository": "github:pies/claude-firefox-bridge",
-  "engines": { "node": ">=20" },
+  "repository": "github:melissa-colin/claude-firefox-bridge",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "setup": "node host/install.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e/tools.js & node test/e2e/chat.js; wait",
     "lint": "npx --yes web-ext@latest lint --source-dir extension",
     "build": "npx --yes web-ext@latest build --source-dir extension --artifacts-dir dist --overwrite-dest",
-    "start:firefox": "npx --yes web-ext@latest run --source-dir extension"
+    "start:firefox": "npx --yes web-ext@latest run --source-dir extension",
+    "sign": "npx --yes web-ext@latest sign --channel unlisted --source-dir extension --artifacts-dir dist"
   }
 }

@@ -14,9 +14,10 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { stateDir } = require('./bridge');
+const { findClaude } = require('./chat');
 
 const HOST_NAME = 'claude_firefox_bridge';
-const EXTENSION_ID = 'claude-firefox-bridge@pies.github.io';
+const EXTENSION_ID = 'claude-firefox-bridge@melissa-colin.github.io';
 const MCP_NAME = 'firefox';
 const BRIDGE = path.resolve(__dirname, 'bridge.js');
 const NODE = process.execPath;
@@ -67,6 +68,12 @@ function install(registerClaude) {
     fs.chmodSync(wrapperPath, 0o755);
   }
 
+  // The sidebar chat needs to find claude again: Firefox does not have your shell's PATH.
+  const onPath = spawnSync(isWin ? 'where' : 'which', ['claude'], { encoding: 'utf8' });
+  const claudeBin = (onPath.status === 0 && onPath.stdout.split(/\r?\n/)[0]) || findClaude(stateDir());
+  if (claudeBin) fs.writeFileSync(path.join(stateDir(), 'config.json'), JSON.stringify({ claude: claudeBin }, null, 2) + '\n');
+  else console.log('claude was not found: the sidebar chat will not work until you run this script again.');
+
   fs.mkdirSync(manifestDir(), { recursive: true });
   const manifest = {
     name: HOST_NAME,
@@ -109,7 +116,7 @@ function install(registerClaude) {
 }
 
 function uninstall() {
-  for (const f of [manifestPath, wrapperPath]) {
+  for (const f of [manifestPath, wrapperPath, path.join(stateDir(), 'config.json')]) {
     try { fs.unlinkSync(f); console.log(`Removed ${f}`); } catch { /* not there */ }
   }
   if (isWin) spawnSync('reg', ['delete', REG_KEY, '/f'], { stdio: 'ignore' });

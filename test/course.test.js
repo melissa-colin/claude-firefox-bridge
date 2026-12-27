@@ -1,0 +1,43 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const U = require('../extension/course/units.js');
+const { claudeArgs } = require('../host/chat.js');
+const courses = require('../host/courses.js');
+
+const COURSE = { titre: 'Essai', slides: [
+  { slide: 1, titre: 'début', morceaux: [{ type: 'voix', texte: 'Passe à la slide 1 : début.\n\nBonjour à toi.' }, { type: 'pause', texte: 'Réponds.' }, { type: 'voix', texte: 'Alors ?' }] },
+  { slide: 2, titre: '', morceaux: [{ type: 'pause', texte: 'Dessine.' }, { type: 'voix', texte: 'Alors ?' }] },
+  { slide: 3, titre: '', morceaux: [] },
+] };
+
+test('a course becomes paragraphs, without the slide announcements', () => {
+  const u = U.toUnits(COURSE);
+  assert.deepEqual(u.map((x) => `${x.slide} ${x.kind} ${x.text}`), [
+    '1 title Essai.', '1 heading Début.', '1 text Bonjour à toi.', '1 pause Petite pause. Réponds.', '1 resume On reprend.', '1 text Alors ?',
+    '2 pause Petite pause. Dessine.', '2 resume On reprend.', '2 text Alors ?', '3 text Slide 3.']);
+  assert.deepEqual([1, 2, 3].map((s) => U.firstOf(u, s)), [1, 6, 9]);
+  const keys = u.map((x) => U.norm(x.text));
+  const at = U.makeIndex(keys);
+  keys.forEach((_, i) => { const from = Math.max(0, i - 2); assert.equal(at(keys.slice(from, i + 3), i - from), i); });
+  assert.equal(at(['inconnu'], 0), -1);
+});
+
+test('courses are read from their folder only, and Claude cannot change them', async (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cfb-courses-'));
+  process.env.SIDEPAW_COURSES = d;
+  t.after(() => { delete process.env.SIDEPAW_COURSES; fs.rmSync(d, { recursive: true, force: true }); });
+  fs.mkdirSync(path.join(d, 'essai'));
+  fs.mkdirSync(path.join(d, 'casse'));
+  fs.writeFileSync(path.join(d, 'essai', 'cours.json'), JSON.stringify({ ...COURSE, minutes: 3 }));
+  fs.writeFileSync(path.join(d, 'essai', 'contexte.md'), 'But : ZEBRE');
+  assert.deepEqual((await courses.listCourses()).courses.map((c) => [c.slug, c.title, c.slides]), [['essai', 'Essai', 3]]);
+  for (const slug of ['../essai', '..', '/etc', 'a/b', '']) assert.throws(() => courses.courseDir(slug));
+  const args = claudeArgs({ bridge: '/b', stateDir: '/s', session: 'x', course: 'essai' });
+  assert.equal(args[args.indexOf('--tools') + 1], 'Read,Grep,Glob');
+  assert.match(args[args.indexOf('--system-prompt') + 1], /ZEBRE/);
+});

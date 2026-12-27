@@ -9,6 +9,7 @@ Sidepaw is an independent project. It is not made, endorsed or supported by Anth
 It is a fork of [pies/claude-firefox-bridge](https://github.com/pies/claude-firefox-bridge) by Michał T, which adds:
 
 - **A chat sidebar** (`Alt+Shift+K`). It runs your own `claude` command. It asks before Claude acts on a new site. It also lists the conversations of Claude Code on this computer, and can go on with a copy of them.
+- **Courses**: follows spoken courses made with a `/teacher` skill (one folder each in `~/gdrive/.cours-teacher` or `$SIDEPAW_COURSES`, with `cours.json`, `slides.pdf` and `contexte.md`). The voice is your own ElevenReader tab: slides change with it, it stops when the course asks you to do something, you can skip slides, and it resumes where you left off. Questions go to a Claude that can read the course and its sources, not change them. Needs `pdftoppm`.
 - **Files and terminal, off by default**: pick a folder in the sidebar. Claude can then read it, and asks before each command and each change. Your own Claude Code hooks, deny and ask rules apply, not your allow rules. The home folder and hidden folders are refused. An accepted command runs with all your rights, also outside the folder: read it first.
 - **Console and network**: `read_console` and `read_network`.
 - **Iframes**: read, click and type inside them, also when they come from another site.

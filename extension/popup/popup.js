@@ -50,6 +50,7 @@ for (const [id, cmd] of [['enabled', 'setEnabled'], ['allTabs', 'setAllTabs'], [
 }
 $('saveBlocked').addEventListener('click', async () => { await send('setBlocked', { value: $('blocked').value }); $('saveBlocked').focus(); render(); });
 $('reconnect').addEventListener('click', () => send('reconnect'));
+$('openCourses').addEventListener('click', async () => { await send('openCourses'); window.close(); });
 // Must run directly in the click: Firefox only opens a sidebar on a user action.
 $('openChat').addEventListener('click', () => { browser.sidebarAction.open(); window.close(); });
 browser.runtime.onMessage.addListener((msg) => { if (msg && msg.cmd === 'stateChanged') render(); });

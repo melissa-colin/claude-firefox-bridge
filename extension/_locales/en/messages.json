@@ -376,5 +376,121 @@
  },
  "err_noPicker": {
   "message": "No folder picker on this computer (install zenity)."
+ },
+ "courses": {
+  "message": "Courses"
+ },
+ "allCourses": {
+  "message": "All courses"
+ },
+ "loading": {
+  "message": "Loading…"
+ },
+ "noCourses": {
+  "message": "No course yet. Make one with /teacher in Claude Code."
+ },
+ "noCourseFolder": {
+  "message": "The course folder cannot be read: $PATH$",
+  "placeholders": {
+   "path": {
+    "content": "$1"
+   }
+  }
+ },
+ "finished": {
+  "message": "Finished"
+ },
+ "startCourse": {
+  "message": "Start"
+ },
+ "resumeAt": {
+  "message": "Resume at slide $N$",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "slideOf": {
+  "message": "Slide $N$ of $TOTAL$",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   },
+   "total": {
+    "content": "$2"
+   }
+  }
+ },
+ "chapter": {
+  "message": "Chapter"
+ },
+ "questions": {
+  "message": "Questions"
+ },
+ "yourTurn": {
+  "message": "Your turn"
+ },
+ "taskDone": {
+  "message": "Done, go on"
+ },
+ "prevSlide": {
+  "message": "Previous slide"
+ },
+ "skipSlide": {
+  "message": "Skip this slide"
+ },
+ "showVoice": {
+  "message": "Open ElevenReader"
+ },
+ "playVoice": {
+  "message": "Play"
+ },
+ "pauseVoice": {
+  "message": "Pause"
+ },
+ "preparing": {
+  "message": "Looking for the voice in ElevenReader…"
+ },
+ "needImport": {
+  "message": "This course is not in your ElevenReader yet ($N$ thousand characters to read).",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "importNow": {
+  "message": "Add it to ElevenReader"
+ },
+ "importing": {
+  "message": "Adding the course to ElevenReader…"
+ },
+ "importFailed": {
+  "message": "The automatic import did not work. Download the text, import it in ElevenReader, open it there, then come back and press play."
+ },
+ "downloadText": {
+  "message": "Download the text"
+ },
+ "seekFailed": {
+  "message": "ElevenReader did not go to this slide. Press play to try again."
+ },
+ "voiceBlocked": {
+  "message": "The voice did not start. Open ElevenReader once, press play there, then come back."
+ },
+ "courseEmptyTitle": {
+  "message": "A question about this slide?"
+ },
+ "courseEmpty": {
+  "message": "The voice stops when you write. Claude knows the course, its sources and the slide on screen."
+ },
+ "courseIdea1": {
+  "message": "Explain this slide another way"
+ },
+ "courseIdea2": {
+  "message": "Give me a concrete example"
+ },
+ "courseIdea3": {
+  "message": "Quiz me on this slide"
  }
 }

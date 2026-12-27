@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "__MSG_extName__",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "__MSG_extDescription__",
   "homepage_url": "https://github.com/melissa-colin/claude-firefox-bridge",
   "icons": {
@@ -22,6 +22,7 @@
       "policy.js",
       "capture.js",
       "chat.js",
+      "courses.js",
       "background.js"
     ],
     "persistent": true

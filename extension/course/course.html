@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Sidepaw</title>
+  <link rel="icon" href="../icons/icon.svg">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <section id="library">
+    <header>
+      <img src="../icons/icon.svg" alt="" width="40" height="40">
+      <h1 data-i18n="courses"></h1>
+    </header>
+    <p id="libraryNote" class="note"></p>
+    <ul id="list"></ul>
+  </section>
+
+  <section id="player" hidden>
+    <div id="stage">
+      <header>
+        <button id="back" class="icon" data-i18n-title="allCourses" data-i18n-aria-label="allCourses"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="courseTitle"></h1>
+        <select id="chapter" data-i18n-aria-label="chapter"></select>
+        <button id="chatBtn" class="quiet" aria-pressed="true" data-i18n="questions"></button>
+      </header>
+      <div id="slideBox">
+        <img id="slide" alt="">
+        <div id="yourTurn" role="status" hidden>
+          <h2 data-i18n="yourTurn"></h2>
+          <p id="task"></p>
+          <button id="done" class="primary" data-i18n="taskDone"></button>
+        </div>
+      </div>
+      <div id="message" role="status" hidden><span id="messageText"></span> <button id="messageBtn" class="quiet"></button></div>
+      <progress id="progress" max="1" value="0"></progress>
+      <footer>
+        <span id="where"></span>
+        <div id="controls">
+          <button id="prev" class="icon" data-i18n-title="prevSlide" data-i18n-aria-label="prevSlide"><svg viewBox="0 0 24 24"><path d="M18 6l-8 6 8 6zM6 6v12"/></svg></button>
+          <button id="play" class="round"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button>
+          <button id="skip" class="quiet"><span data-i18n="skipSlide"></span><svg viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></svg></button>
+        </div>
+        <button id="voice" class="quiet" data-i18n="showVoice"></button>
+      </footer>
+    </div>
+    <iframe id="chat" data-i18n-title="questions"></iframe>
+  </section>
+  <script src="../i18n.js"></script>
+  <script src="units.js"></script>
+  <script src="course.js"></script>
+</body>
+</html>

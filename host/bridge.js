@@ -21,6 +21,7 @@ const readline = require('readline');
 const VERSION = require('../package.json').version;
 const { Chat } = require('./chat');
 const { pressRealKey } = require('./keys');
+const courses = require('./courses');
 
 const PROJECT_URL = 'https://github.com/melissa-colin/claude-firefox-bridge';
 const REQUEST_TIMEOUT_MS = 90_000;
@@ -130,6 +131,17 @@ function runNativeHost() {
 
   function onExtensionMessage(msg) {
     if (msg && msg.type === 'chat') { onChatCommand(msg); return; }
+    if (msg && msg.type === 'course') {
+      courses.answer(msg.op, msg.args || {}, path.join(stateDir(), 'slides')).then(
+        (result) => {
+          const json = JSON.stringify(result);
+          const SIZE = 300000; // characters: at most 900 KB of UTF-8
+          for (let i = 0; i < json.length; i += SIZE) sendToExtension({ type: 'course', id: msg.id, data: json.slice(i, i + SIZE), last: i + SIZE >= json.length });
+        },
+        (e) => sendToExtension({ type: 'course', id: msg.id, last: true, error: e.message })
+      );
+      return;
+    }
     if (msg && msg.type === 'realKey') {
       pressRealKey(msg.key).then(
         () => sendToExtension({ type: 'realKeyDone', id: msg.id }),

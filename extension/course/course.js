@@ -1,0 +1,387 @@
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const PLAY = 'M8 5l11 7-11 7z';
+const PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+
+let port;
+let nextId = 1;
+const waiting = new Map();
+let readerUrl = 'https://elevenreader.io';
+
+// The course being followed.
+let slug = null;
+let course = null;
+let units = [];
+let unit = 0; // where the voice is, or will start
+let shownSlide = 0;
+let tabId = null; // the ElevenReader tab
+let playing = false;
+let wanted = null; // unit asked for: older reports of the voice are ignored until it gets there
+let wantedUntil = 0;
+let passed = -1; // "On reprend" that the user has already accepted
+let busy = false;
+const images = new Map();
+
+// ---------------------------------------------------------------------------
+// Links with the background page and the storage
+// ---------------------------------------------------------------------------
+
+function connect() {
+  port = browser.runtime.connect({ name: 'course' });
+  port.onMessage.addListener(({ id, result, error }) => {
+    const w = waiting.get(id);
+    waiting.delete(id);
+    if (w) error ? w.reject(new Error(error)) : w.resolve(result);
+  });
+}
+
+function ask(op, args = {}) {
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    waiting.set(id, { resolve, reject });
+    port.postMessage({ id, op, args });
+  });
+}
+
+const allProgress = async () => (await browser.storage.local.get('courseProgress')).courseProgress || {};
+let saving = Promise.resolve();
+function save(change) {
+  const key = slug;
+  saving = saving.then(async () => {
+    const all = await allProgress();
+    all[key] = { ...all[key], ...change, updated: Date.now() };
+    await browser.storage.local.set({ courseProgress: all });
+  });
+  return saving;
+}
+
+function say(text, label, action) {
+  $('message').hidden = !text;
+  $('messageText').textContent = text || '';
+  $('messageBtn').hidden = !label;
+  $('messageBtn').textContent = label || '';
+  $('messageBtn').onclick = action || null;
+}
+
+// ---------------------------------------------------------------------------
+// Library
+// ---------------------------------------------------------------------------
+
+async function showLibrary() {
+  if (playing) await reader('pause').catch(() => {});
+  slug = null;
+  document.title = `${t('courses')} · Sidepaw`;
+  window.history.replaceState(null, '', location.pathname);
+  $('player').hidden = true;
+  $('library').hidden = false;
+  $('libraryNote').textContent = t('loading');
+  let found;
+  try { found = await ask('list'); } catch (e) { $('libraryNote').textContent = e.message; return; }
+  const { root, courses } = found;
+  $('libraryNote').textContent = courses && courses.length ? '' : t(courses ? 'noCourses' : 'noCourseFolder', root);
+  await saving;
+  const progress = await allProgress();
+  const when = (c) => (progress[c.slug] && progress[c.slug].updated) || 0;
+  const items = (courses || []).sort((a, b) => when(b) - when(a) || String(b.date).localeCompare(String(a.date))).map((c) => {
+    const p = progress[c.slug];
+    const make = (tag, text, className) => { const e = document.createElement(tag); e.textContent = text; if (className) e.className = className; return e; };
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    const hours = c.minutes >= 60 ? `${Math.floor(c.minutes / 60)} h ${String(c.minutes % 60).padStart(2, '0')}` : `${c.minutes} min`;
+    b.append(make('b', c.title),
+      make('span', p && p.done ? t('finished') : p && p.slide > 1 ? t('resumeAt', String(p.slide)) : t('startCourse'), 'go'),
+      make('small', `${c.slides} slides, ${hours}`));
+    if (p && (p.done || p.slide > 1)) {
+      const bar = document.createElement('progress');
+      bar.max = c.slides;
+      bar.value = p.done ? c.slides : p.slide;
+      b.append(bar);
+    }
+    b.dataset.slug = c.slug;
+    b.addEventListener('click', () => openCourse(c.slug));
+    li.append(b);
+    return li;
+  });
+  $('list').replaceChildren(...items);
+}
+
+// ---------------------------------------------------------------------------
+// Slides
+// ---------------------------------------------------------------------------
+
+function image(n) {
+  if (!images.has(n)) {
+    images.set(n, ask('slide', { slug, slide: n }));
+    images.get(n).catch(() => images.delete(n));
+    if (images.size > 12) images.delete(images.keys().next().value);
+  }
+  return images.get(n);
+}
+
+async function showSlide(n) {
+  if (n === shownSlide) return;
+  shownSlide = n;
+  const s = course.slides[n - 1];
+  $('where').textContent = t('slideOf', String(n), String(course.slides.length));
+  $('progress').value = n / course.slides.length;
+  const chapters = [...$('chapter').options].filter((o) => Number(o.value) <= n);
+  if (chapters.length) $('chapter').value = chapters.pop().value;
+  port.postMessage({ op: 'where', where: {
+    slug, slide: n, total: course.slides.length, title: s.titre, text: units.filter((u) => u.slide === n).map((u) => u.text).join('\n'),
+  } });
+  const mine = slug;
+  try {
+    const data = await image(n);
+    if (shownSlide !== n || slug !== mine) return;
+    $('slide').src = data;
+    $('slide').alt = s.titre;
+    if (n < course.slides.length) image(n + 1).catch(() => {});
+  } catch (e) { if (shownSlide === n) say(e.message); }
+}
+
+function goTo(u) {
+  unit = u;
+  showSlide(units[u].slide);
+  save({ unit: u, text: Units.norm(units[u].text), slide: units[u].slide, done: false });
+}
+
+async function openCourse(name) {
+  slug = name;
+  $('library').hidden = true;
+  $('player').hidden = false;
+  say(t('loading'));
+  $('slide').removeAttribute('src');
+  try { course = await ask('open', { slug }); } catch (e) { say(e.message); return; }
+  if (slug !== name) return;
+  say('');
+  window.history.replaceState(null, '', `#${name}`);
+  document.title = course.titre;
+  $('courseTitle').textContent = course.titre;
+  units = Units.toUnits(course);
+  images.clear();
+  shownSlide = 0;
+  tabId = null;
+  playing = false;
+  wanted = null;
+  passed = -1;
+  $('yourTurn').hidden = true;
+  const chapters = [];
+  for (const s of course.slides) if (s.chapitre && (!chapters.length || chapters[chapters.length - 1].name !== s.chapitre)) chapters.push({ name: s.chapitre, slide: s.slide });
+  $('chapter').replaceChildren(...chapters.map((c) => { const o = document.createElement('option'); o.value = c.slide; o.textContent = c.name; return o; }));
+  $('chapter').hidden = !chapters.length;
+  await saving;
+  const p = (await allProgress())[slug] || {};
+  // The course may have been changed since: trust the text, then the slide number.
+  let start = p.unit < units.length && Units.norm(units[p.unit].text) === p.text ? p.unit : -1;
+  if (start < 0 && p.slide) start = Units.firstOf(units, Math.min(p.slide, course.slides.length));
+  unit = p.done ? 0 : Math.max(start, 0);
+  showSlide(units[unit].slide);
+  port.postMessage({ op: 'chat', slug });
+  if (!$('chat').src) $('chat').src = '../sidebar/sidebar.html';
+  drawPlay();
+}
+
+// ---------------------------------------------------------------------------
+// The voice: the user's own ElevenReader tab
+// ---------------------------------------------------------------------------
+
+const reader = (command, args) => browser.tabs.sendMessage(tabId, { sidepawReader: command, args });
+
+// A paragraph far away is only found while the ElevenReader tab is on screen: show it for a moment.
+async function seek(u) {
+  const found = await reader('seek', { unit: u });
+  if (found !== 'far') return found;
+  const here = await browser.tabs.getCurrent();
+  await browser.tabs.update(tabId, { active: true });
+  try {
+    await new Promise((r) => setTimeout(r, 150));
+    return await reader('seek', { unit: u }) === true;
+  } finally { await browser.tabs.update(here.id, { active: true }); }
+}
+
+async function attach(id) {
+  tabId = id;
+  for (let i = 0; i < 75; i++) {
+    const tab = await browser.tabs.get(id);
+    if (tab.status === 'complete' && tab.url.startsWith(readerUrl)) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  await browser.tabs.executeScript(id, { file: '/course/units.js' });
+  await browser.tabs.executeScript(id, { file: '/course/reader.js' });
+  return reader('start', { keys: units.map((u) => Units.norm(u.text)) });
+}
+
+// Finds the course in ElevenReader: in the known tab, in an open one, at its saved address, or imports it.
+async function findVoice() {
+  if (tabId !== null) {
+    try { if ((await attach(tabId)).matches) return true; } catch { /* closed */ }
+    tabId = null;
+  }
+  const open = await browser.tabs.query({ url: `${new URL(readerUrl).protocol}//${new URL(readerUrl).hostname}/*` });
+  for (const tab of open.filter((o) => /\/reader\/library\/./.test(o.url))) {
+    try {
+      if ((await attach(tab.id)).matches) { await save({ url: (await browser.tabs.get(tab.id)).url }); return true; }
+    } catch { /* protected or closed */ }
+  }
+  const { url } = (await allProgress())[slug] || {};
+  if (url && url.startsWith(`${readerUrl}/`)) {
+    const tab = await browser.tabs.create({ url, active: false });
+    if ((await attach(tab.id)).matches) return true;
+  }
+  tabId = null;
+  return false;
+}
+
+async function importCourse() {
+  say(t('importing'));
+  const [here] = await browser.tabs.query({ active: true, currentWindow: true });
+  const tab = await browser.tabs.create({ url: `${readerUrl}/reader/library`, active: false });
+  const state = await attach(tab.id).catch(() => null);
+  const done = state && await reader('importText', { name: `${slug}.txt`, text: Units.toText(units) }).catch(() => null);
+  if (done && done.ok) {
+    if ((await browser.tabs.get(tab.id)).url !== done.url) await browser.tabs.update(tab.id, { url: done.url });
+    await new Promise((r) => setTimeout(r, 500));
+    // A new text can take a while to be ready.
+    for (let i = 0; i < 5; i++) {
+      if ((await attach(tab.id).catch(() => ({}))).matches) { await save({ url: done.url }); if (here) await browser.tabs.update(here.id, { active: true }); return true; }
+    }
+  }
+  tabId = null;
+  say(t('importFailed'), t('downloadText'), downloadText);
+  await browser.tabs.update(tab.id, { active: true });
+  return false;
+}
+
+async function downloadText() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([Units.toText(units)], { type: 'text/plain' }));
+  a.download = `${slug}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function drawPlay() {
+  $('playIcon').setAttribute('d', playing ? PAUSE : PLAY);
+  const label = t(playing ? 'pauseVoice' : 'playVoice');
+  $('play').title = label;
+  $('play').setAttribute('aria-label', label);
+  $('play').disabled = busy;
+}
+
+async function play() {
+  if (busy) return;
+  busy = true;
+  drawPlay();
+  const mine = slug;
+  try {
+    say(t('preparing'));
+    wanted = unit; // ignore where ElevenReader was left
+    wantedUntil = Infinity;
+    if (!await findVoice()) {
+      if (slug !== mine) return;
+      busy = false;
+      say(t('needImport', String(Math.round(Units.toText(units).length / 1000))), t('importNow'), async () => { if (await importCourse()) play(); });
+      return;
+    }
+    if (slug !== mine) return;
+    $('yourTurn').hidden = true;
+    if (units[unit].kind === 'resume') passed = unit;
+    const now = await reader('start', { keys: units.map((u) => Units.norm(u.text)) });
+    if (now.unit === unit) await reader('play');
+    else {
+      wanted = unit;
+      wantedUntil = Date.now() + 20000;
+      if (!await seek(unit)) { wanted = null; say(t('seekFailed')); return; }
+    }
+    // Firefox may refuse sound in a tab the user never clicked in.
+    const start = Date.now();
+    while (!playing && Date.now() - start < 12000) await new Promise((r) => setTimeout(r, 200));
+    if (playing) say('');
+    else say(t('voiceBlocked'), t('showVoice'), showVoice);
+  } catch (e) { say(e.message); } finally { busy = false; drawPlay(); }
+}
+
+async function pause() {
+  if (tabId !== null && playing) await reader('pause').catch(() => {});
+}
+
+async function showVoice() {
+  if (tabId === null && !await findVoice()) { play(); return; }
+  await browser.tabs.update(tabId, { active: true });
+}
+
+function onReader(s) {
+  playing = s.playing;
+  if (playing && $('message').hidden === false && !busy) say('');
+  drawPlay();
+  if (s.unit < 0) return;
+  if (wanted !== null) {
+    if (s.unit === wanted) wanted = null;
+    else if (Date.now() < wantedUntil) return;
+    else wanted = null;
+  }
+  if (s.unit === unit && units[unit].kind !== 'resume') return;
+  if (s.unit !== unit) goTo(s.unit);
+  if (units[s.unit].kind === 'resume' && passed !== s.unit && playing) {
+    reader('pause').catch(() => {});
+    $('task').textContent = units[s.unit - 1].text.replace(/^Petite pause\. ?/, '');
+    $('yourTurn').hidden = false;
+    $('done').focus();
+  }
+  if (s.unit === units.length - 1) save({ done: true });
+}
+
+browser.runtime.onMessage.addListener((msg, sender) => {
+  if (msg && msg.cmd === 'reader' && slug && sender.id === browser.runtime.id && sender.tab && sender.tab.id === tabId) onReader(msg.status);
+  return undefined;
+});
+browser.tabs.onRemoved.addListener((id) => { if (id === tabId) { tabId = null; playing = false; drawPlay(); } });
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+
+async function jump(slide) {
+  if (busy || slide < 1 || slide > course.slides.length) return;
+  const go = playing;
+  $('yourTurn').hidden = true;
+  wanted = Units.firstOf(units, slide);
+  wantedUntil = Date.now() + 20000;
+  goTo(wanted);
+  if (go) {
+    if (!await seek(unit).catch(() => false)) say(t('seekFailed'));
+  } else wantedUntil = Infinity; // nothing to hear until the user presses play
+}
+
+const toggle = () => (playing ? pause() : play());
+$('play').addEventListener('click', toggle);
+$('done').addEventListener('click', play);
+$('skip').addEventListener('click', () => jump(shownSlide + 1));
+$('prev').addEventListener('click', () => jump(shownSlide - 1));
+$('chapter').addEventListener('change', () => { jump(Number($('chapter').value)); $('chapter').blur(); });
+$('back').addEventListener('click', showLibrary);
+$('voice').addEventListener('click', showVoice);
+$('chatBtn').addEventListener('click', () => {
+  $('chat').hidden = !$('chat').hidden;
+  $('chatBtn').setAttribute('aria-pressed', String(!$('chat').hidden));
+});
+// Writing a question stops the voice.
+$('chat').addEventListener('load', () => {
+  const text = $('chat').contentDocument && $('chat').contentDocument.getElementById('text');
+  if (text) text.addEventListener('input', pause);
+});
+document.addEventListener('keydown', (e) => {
+  if (!slug || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('select')) return;
+  if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight') jump(shownSlide + 1);
+  else if (e.key === 'ArrowLeft') jump(shownSlide - 1);
+});
+
+(async () => {
+  readerUrl = (await browser.storage.local.get('readerUrl')).readerUrl || readerUrl;
+  connect();
+  const name = decodeURIComponent(location.hash.slice(1));
+  if (/^[a-z0-9][a-z0-9-]*$/.test(name)) openCourse(name);
+  else showLibrary();
+})();

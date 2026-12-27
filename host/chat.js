@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const access = require('./access');
+const { courseDir, coursePrompt } = require('./courses');
 const { SESSION, listSessions, readSession, deleteSession } = require('./sessions');
 
 const MODEL = /^[a-z0-9][a-z0-9.[\]_-]{0,79}$/i; // never something that looks like an option
@@ -35,17 +36,17 @@ function findClaude(stateDir) {
 }
 
 // from: the session to go on with. Another id than session means a copy: the original is not changed.
-function claudeArgs({ bridge, stateDir, model, session, from, folder }) {
+function claudeArgs({ bridge, stateDir, model, session, from, folder, course }) {
   const mcp = { mcpServers: { firefox: {
     command: process.execPath, args: [bridge, 'mcp', '--chat'], env: { CLAUDE_FIREFOX_BRIDGE_DIR: stateDir },
   } } };
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-    '--tools', folder ? access.TOOLS : '', '--strict-mcp-config', '--mcp-config', JSON.stringify(mcp), '--allowedTools', 'mcp__firefox',
-    '--permission-mode', folder ? 'default' : 'dontAsk', '--setting-sources', '', '--disable-slash-commands',
-    '--system-prompt', folder ? SYSTEM_PROMPT + access.accessPrompt(folder) : SYSTEM_PROMPT,
+    '--tools', course ? 'Read,Grep,Glob' : folder ? access.TOOLS : '', '--strict-mcp-config', '--mcp-config', JSON.stringify(mcp), '--allowedTools', 'mcp__firefox',
+    '--permission-mode', folder || course ? 'default' : 'dontAsk', '--setting-sources', '', '--disable-slash-commands',
+    '--system-prompt', SYSTEM_PROMPT + (course ? coursePrompt(course) : folder ? access.accessPrompt(folder) : ''),
   ];
-  if (folder) args.push('--settings', JSON.stringify(access.accessSettings()), '--permission-prompt-tool', 'stdio');
+  if (folder || course) args.push('--settings', JSON.stringify(access.accessSettings()), '--permission-prompt-tool', 'stdio');
   if (MODEL.test(model || '')) args.push('--model', model);
   if (session && from === session) args.push('--resume', session);
   else if (session && from) args.push('--resume', from, '--fork-session', '--session-id', session);
@@ -94,7 +95,7 @@ function toModels(list) {
 
 class Chat {
   constructor({ bridge, stateDir, emit }) {
-    Object.assign(this, { bridge, stateDir, emit, proc: null, busy: false, stopTimer: null, session: null, model: null, folder: null, allowEdits: false, asked: new Map() });
+    Object.assign(this, { bridge, stateDir, emit, proc: null, busy: false, stopTimer: null, session: null, model: null, folder: null, course: null, allowEdits: false, asked: new Map() });
   }
 
   // Where Claude Code runs, and so where it files its sessions.
@@ -104,8 +105,8 @@ class Chat {
     if (options.folder) options = { ...options, folder: access.checkFolder(options.folder) };
     const bin = findClaude(this.stateDir);
     if (!bin) throw Object.assign(new Error('Claude Code was not found. Run node host/install.js again.'), { chatCode: 'err_claudeNotFound' });
-    const cwd = options.folder || this.cwd();
-    if (!options.folder) fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
+    const cwd = options.course ? courseDir(options.course) : options.folder || this.cwd();
+    if (cwd === this.cwd()) fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
     const env = { ...process.env, PATH: [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter) };
     return spawn(bin, claudeArgs({ bridge: this.bridge, stateDir: this.stateDir, ...options }), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
   }
@@ -135,9 +136,9 @@ class Chat {
     proc.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } }) + '\n');
   }
 
-  start({ model, session, from, folder }) {
-    const proc = this.spawnClaude({ model, session, from, folder });
-    Object.assign(this, { proc, session, model, folder, allowEdits: false });
+  start({ model, session, from, folder, course }) {
+    const proc = this.spawnClaude({ model, session, from, folder, course });
+    Object.assign(this, { proc, session, model, folder, course, allowEdits: false });
     this.asked.clear();
     const emit = (e) => this.emit({ ...e, session });
     let stderr = '';
@@ -179,8 +180,8 @@ class Chat {
     const id = msg.request_id;
     this.asked.set(id, { tool, input });
     const text = access.describeTool(tool, input);
-    if (!this.folder || text.length > MAX_ACTION_CHARS) { this.answer({ id, allow: false }); return; }
-    const plain = access.isPlainEdit(tool, input, access.checkFolder(this.folder));
+    if ((!this.folder && !this.course) || text.length > MAX_ACTION_CHARS) { this.answer({ id, allow: false }); return; }
+    const plain = !!this.folder && access.isPlainEdit(tool, input, access.checkFolder(this.folder));
     if (plain && this.allowEdits) { this.answer({ id, allow: true }); return; }
     emit({ kind: 'permission', id, tool, text, canAlways: plain });
   }
@@ -207,13 +208,13 @@ class Chat {
     this.emit({ kind: 'folder', folder: folder && access.checkFolder(folder) });
   }
 
-  send({ text, model, session, resume, from = resume ? session : null, folder = null }) { // resume: extension 0.5.0
+  send({ text, model, session, resume, from = resume ? session : null, folder = null, course = null }) { // resume: extension 0.5.0
     if (!SESSION.test(session)) throw new Error('Bad session id.');
     if (from && !SESSION.test(from)) throw new Error('Bad session id.');
     if (this.busy) throw Object.assign(new Error('Claude is already answering.'), { chatCode: 'err_busy' });
     // Another conversation or model: a new process, which reads the session again.
-    if (this.proc && (this.session !== session || this.model !== model || this.folder !== folder)) this.reset();
-    if (!this.proc) this.start({ model, session, from, folder });
+    if (this.proc && (this.session !== session || this.model !== model || this.folder !== (course ? null : folder) || this.course !== course)) this.reset();
+    if (!this.proc) this.start({ model, session, from, folder: course ? null : folder, course });
     this.busy = true;
     this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] } });
   }

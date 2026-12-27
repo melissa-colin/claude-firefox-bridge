@@ -376,5 +376,121 @@
  },
  "err_noPicker": {
   "message": "Pas de sélecteur de dossier sur cet ordinateur (installe zenity)."
+ },
+ "courses": {
+  "message": "Cours"
+ },
+ "allCourses": {
+  "message": "Tous les cours"
+ },
+ "loading": {
+  "message": "Chargement…"
+ },
+ "noCourses": {
+  "message": "Aucun cours. Crées-en un avec /teacher dans Claude Code."
+ },
+ "noCourseFolder": {
+  "message": "Le dossier des cours est inaccessible : $PATH$",
+  "placeholders": {
+   "path": {
+    "content": "$1"
+   }
+  }
+ },
+ "finished": {
+  "message": "Terminé"
+ },
+ "startCourse": {
+  "message": "Commencer"
+ },
+ "resumeAt": {
+  "message": "Reprendre à la slide $N$",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "slideOf": {
+  "message": "Slide $N$ sur $TOTAL$",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   },
+   "total": {
+    "content": "$2"
+   }
+  }
+ },
+ "chapter": {
+  "message": "Chapitre"
+ },
+ "questions": {
+  "message": "Questions"
+ },
+ "yourTurn": {
+  "message": "À toi"
+ },
+ "taskDone": {
+  "message": "C'est fait, on continue"
+ },
+ "prevSlide": {
+  "message": "Slide précédente"
+ },
+ "skipSlide": {
+  "message": "Passer cette slide"
+ },
+ "showVoice": {
+  "message": "Voir ElevenReader"
+ },
+ "playVoice": {
+  "message": "Lecture"
+ },
+ "pauseVoice": {
+  "message": "Pause"
+ },
+ "preparing": {
+  "message": "Je cherche la voix dans ElevenReader…"
+ },
+ "needImport": {
+  "message": "Ce cours n'est pas encore dans ton ElevenReader ($N$ milliers de caractères à lire).",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "importNow": {
+  "message": "L'ajouter à ElevenReader"
+ },
+ "importing": {
+  "message": "Ajout du cours dans ElevenReader…"
+ },
+ "importFailed": {
+  "message": "L'import automatique n'a pas marché. Télécharge le texte, importe-le dans ElevenReader, ouvre-le là-bas, puis reviens ici et lance la lecture."
+ },
+ "downloadText": {
+  "message": "Télécharger le texte"
+ },
+ "seekFailed": {
+  "message": "ElevenReader n'est pas allé à cette slide. Relance la lecture pour réessayer."
+ },
+ "voiceBlocked": {
+  "message": "La voix n'a pas démarré. Va une fois sur ElevenReader, lance la lecture là-bas, puis reviens."
+ },
+ "courseEmptyTitle": {
+  "message": "Une question sur cette slide ?"
+ },
+ "courseEmpty": {
+  "message": "La voix s'arrête quand tu écris. Claude connaît le cours, ses sources et la slide affichée."
+ },
+ "courseIdea1": {
+  "message": "Explique-moi cette slide autrement"
+ },
+ "courseIdea2": {
+  "message": "Donne-moi un exemple concret"
+ },
+ "courseIdea3": {
+  "message": "Interroge-moi sur cette slide"
  }
 }

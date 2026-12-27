@@ -77,6 +77,7 @@ function render() {
   $('offline').hidden = view.status === 'connected' || view.status === 'connecting';
   $('offline').textContent = `${t('notConnected')}${view.error ? ` ${view.error}` : ''}`;
   renderFolders();
+  renderCourse();
   $('send').hidden = view.busy;
   $('stop').hidden = !view.busy;
   $('approval').hidden = !view.approval;
@@ -122,6 +123,20 @@ function renderFolders() {
   $('folderNote').hidden = !view.folder || view.items.length > 0;
 }
 
+// Next to a course, the chat is about the slide on screen.
+function renderCourse() {
+  const on = !!view.course;
+  if (document.body.dataset.course === String(on)) return;
+  document.body.dataset.course = String(on);
+  const ideas = document.querySelectorAll('#ideas button');
+  ideas.forEach((b, i) => { b.textContent = t(`${on ? 'courseIdea' : 'idea'}${i + 1}`); });
+  $('folderRow').hidden = on;
+  $('tabRow').hidden = on;
+  $('courses').hidden = on && window.parent !== window;
+  document.querySelector('#empty h2').textContent = t(on ? 'courseEmptyTitle' : 'emptyTitle');
+  document.querySelector('#empty p').textContent = t(on ? 'courseEmpty' : 'empty');
+}
+
 // The list comes from the user's own Claude Code.
 function renderModels(models) {
   const select = $('model');
@@ -159,7 +174,7 @@ async function showTab() {
 
 function send(text) {
   if (!text.trim() || view.busy) return;
-  port.postMessage({ op: 'send', text: text.trim(), model: $('model').value, windowId, withTab: $('withTab').checked && !$('withTab').disabled });
+  port.postMessage({ op: 'send', text: text.trim(), model: $('model').value, windowId, withTab: $('withTab').checked && !$('withTab').disabled && !view.course });
   $('log').scrollTop = $('log').scrollHeight;
 }
 
@@ -260,6 +275,7 @@ $('text').addEventListener('keydown', (e) => {
 for (const b of document.querySelectorAll('#ideas button')) b.addEventListener('click', () => send(b.textContent));
 $('stop').addEventListener('click', () => port.postMessage({ op: 'stop' }));
 $('reset').addEventListener('click', () => { port.postMessage({ op: 'reset' }); showHistory(false); $('text').focus(); });
+$('courses').addEventListener('click', () => port.postMessage({ op: 'courses' }));
 $('historyBtn').addEventListener('click', () => showHistory($('history').hidden));
 $('search').addEventListener('input', renderHistory);
 for (const b of document.querySelectorAll('#sources button')) {

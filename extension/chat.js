@@ -10,7 +10,7 @@ const MAX_CONVERSATIONS = 200;
 // session: the Claude Code session that holds Claude's memory of the conversation, and the folder it
 // ran in. sessions: all those made for it, to delete them with it. from: a Claude Code conversation
 // that this one goes on with, as a copy. folder: what Claude may use on the computer, or null.
-const newConversation = () => ({ id: crypto.randomUUID(), title: '', items: [], session: null, sessions: [], from: null, folder: null });
+const newConversation = () => ({ id: crypto.randomUUID(), title: '', items: [], session: null, sessions: [], from: null, folder: null, course: null });
 const chat = { ...newConversation(), busy: false, approval: null };
 const sidebars = new Set();
 const approvedSites = new Set();
@@ -34,7 +34,7 @@ function chatChanged() {
 function chatState() {
   return {
     id: chat.id, title: chat.title, items: chat.items, busy: chat.busy, status: state.status, error: state.error,
-    folder: chat.folder,
+    folder: chat.folder, course: chat.course,
     approval: chat.approval && {
       site: chat.approval.site, action: chat.approval.action, login: chat.approval.login, tool: chat.approval.tool,
     },
@@ -56,11 +56,11 @@ async function writeHistory(list) {
 
 function saveConversation() {
   if (!chat.items.length) return historyQueue;
-  const { id, title, session, sessions, from, folder } = chat;
+  const { id, title, session, sessions, from, folder, course } = chat;
   const items = structuredClone(chat.items);
   return inOrder(async () => {
-    await browser.storage.local.set({ [`conversation:${id}`]: { id, title, session, sessions: [...sessions], from, folder, items } });
-    const list = [{ id, title, sessions: [...sessions], folder, updated: Date.now() }, ...(await readHistory()).filter((c) => c.id !== id)];
+    await browser.storage.local.set({ [`conversation:${id}`]: { id, title, session, sessions: [...sessions], from, folder, course, items } });
+    const list = [{ id, title, sessions: [...sessions], folder, course, updated: Date.now() }, ...(await readHistory()).filter((c) => c.id !== id)];
     const dropped = list.splice(MAX_CONVERSATIONS).map((c) => c.id);
     if (dropped.length) await forget(dropped);
     await writeHistory(list);
@@ -196,10 +196,11 @@ async function sendChat({ text, model, windowId, withTab }) {
   if (chat.id !== id || !chat.busy) return; // left meanwhile
   if (!port) { onChatEvent({ kind: 'done', code: 'err_hostGone' }); return; }
   // Same folder: go on with the session. Another folder: go on with a copy of it there.
-  const { session, folder } = chat;
-  const same = session && session.folder === folder;
-  current = { id: same ? session.id : crypto.randomUUID(), folder };
-  port.postMessage({ type: 'chat', op: 'send', text: prefix + text, model, session: current.id, from: session ? session.id : chat.from, folder });
+  const { session, folder, course } = chat;
+  const place = course ? `course:${course}` : folder;
+  const same = session && session.folder === place;
+  current = { id: same ? session.id : crypto.randomUUID(), folder: place };
+  port.postMessage({ type: 'chat', op: 'send', text: prefix + coursePrefix() + text, model, session: current.id, from: session ? session.id : chat.from, folder, course });
 }
 
 function setFolder(folder) {
@@ -216,6 +217,7 @@ async function askTool({ id, tool, text, canAlways }) {
 }
 
 browser.runtime.onConnect.addListener((p) => {
+  if (p.name === 'course') return; // see courses.js
   if (p.name !== 'sidebar' || p.sender.id !== browser.runtime.id || !p.sender.url.startsWith(browser.runtime.getURL('sidebar/'))) {
     p.disconnect();
     return;
@@ -227,7 +229,8 @@ browser.runtime.onConnect.addListener((p) => {
     else if (msg.op === 'stop') {
       answerApproval('no');
       if (port) port.postMessage({ type: 'chat', op: 'stop' });
-    } else if (msg.op === 'reset') switchTo(newConversation());
+    } else if (msg.op === 'reset') switchTo({ ...newConversation(), course: chat.course });
+    else if (msg.op === 'courses') openCoursePage();
     else if (msg.op === 'open') openConversation(msg.id);
     else if (msg.op === 'folder' && !msg.folder) setFolder(null);
     else if (msg.op === 'folder' && port) port.postMessage({ type: 'chat', op: 'chooseFolder', folder: msg.folder });

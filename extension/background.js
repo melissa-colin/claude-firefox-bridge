@@ -83,6 +83,8 @@ function onHostMessage(p, msg) {
     setState('error', msg.error);
   } else if (msg.type === 'chat') {
     onChatEvent(msg.event);
+  } else if (msg.type === 'course') {
+    onCourseMessage(msg);
   } else if (msg.type === 'realKeyDone') {
     const waiting = realKeys.get(msg.id);
     realKeys.delete(msg.id);
@@ -113,6 +115,7 @@ function hostGone() {
   for (const p of realKeys.values()) p.reject(new Error('The bridge program stopped.'));
   realKeys.clear();
   chatHostGone();
+  courseHostGone();
 }
 
 // ---------------------------------------------------------------------------
@@ -524,6 +527,9 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
       else await removeClaudeTab(tab.id);
       return true;
     }
+    case 'openCourses':
+      openCoursePage();
+      return true;
     case 'reconnect':
       reconnectDelay = 2000;
       if (port) { port.disconnect(); port = null; }

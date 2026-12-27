@@ -26,7 +26,9 @@ const CHUNK = 8, H = 60;
 function draw() {
   const first = Math.max(0, Math.floor((scrollY - 600) / (H * CHUNK))), last = Math.ceil((scrollY + innerHeight + 600) / (H * CHUNK));
   $('text').innerHTML = '';
-  for (let c = first; c < last && c * CHUNK < paras.length; c++) {
+  const own = window.begun ? Math.floor(at / CHUNK) : -1; // the real site always keeps the part being read
+  for (let c = 0; c * CHUNK < paras.length; c++) {
+    if ((c < first || c >= last) && c !== own) continue;
     const d = document.createElement('div'); d.dataset.index = c; d.style = 'position:absolute;top:' + c * CHUNK * H + 'px';
     paras.slice(c * CHUNK, (c + 1) * CHUNK).forEach((t, k) => { const i = c * CHUNK + k, p = document.createElement('p');
       if (i === at && window.begun) p.className = 'x-active-y';
@@ -36,7 +38,7 @@ function draw() {
   }
 }
 function begin() { on = true; window.begun = true; bar(); draw(); clearTimeout(timer); timer = setTimeout(step, 350); }
-function step() { if (!on) return; if (at < paras.length - 1) { at++; localStorage.pos = at; scrollTo(0, at * H - 300); draw(); timer = setTimeout(step, 350); } else { on = false; bar(); } }
+function step() { if (!on) return; if (at < paras.length - 1) { at++; localStorage.pos = at; if (!document.hidden) scrollTo(0, at * H - 300); draw(); timer = setTimeout(step, 350); } else { on = false; bar(); } }
 function bar() { $('bar').innerHTML = ''; const b = document.createElement('button'); b.ariaLabel = on ? 'Pause' : 'Play'; b.textContent = '>'; b.onclick = () => { if (on) { on = false; clearTimeout(timer); bar(); } else begin(); }; $('bar').append(b); }
 function book() { $('top').hidden = $('dialog').hidden = true; $('top').style.display = $('dialog').style.display = 'none'; paras = localStorage.book.trim().split('\\n\\n'); at = Number(localStorage.pos); $('text').style.height = paras.length * H + 'px'; bar(); draw(); onscroll = draw; }
 $('dialog').hidden = true; if (location.pathname.endsWith('u:neuf')) setTimeout(book, 6000); else if (location.pathname.endsWith('u:vieux')) { localStorage.setItem('x', 1); paras = ['Rien', 'à', 'voir']; bar(); draw(); } else setTimeout(cards, 1500);
@@ -151,9 +153,25 @@ function pdf(n) {
 
     await m.js('const c = document.getElementById("chapter"); c.value = "31"; c.dispatchEvent(new Event("change"))');
     await until(async () => (await slide()) === 32 && await isPlaying(), 'far jump then next slide', 15000);
+    // Back to a slide far behind the voice, then forward again.
+    for (const [to, name] of [['1', 'back'], ['31', 'forward']]) {
+      await until(() => m.js('return !document.getElementById("play").disabled'), 'ready', 15000);
+      await m.js('const c = document.getElementById("chapter"); c.value = arguments[0]; c.dispatchEvent(new Event("change"))', [to]);
+      await until(async () => (await slide()) === Number(to) + 1 && await isPlaying(), `far jump ${name}`, 15000);
+    }
+    // The reported bug: the page is still at the top, the voice is far below, and the wanted slide is between.
+    await click('play');
+    await until(async () => !await isPlaying(), 'pause', 3000);
+    await m.js('return browser.tabs.query({ url: "http://localhost/*" }).then((l) => browser.tabs.executeScript(l[0].id, { code: "scrollTo(0, 0); window.dispatchEvent(new Event(\\"scroll\\"))" }))');
+    await sleep(1500);
+    const from = await slide();
+    for (let i = 0; i < 14; i++) await click('prev');
+    assert.equal(await slide(), from - 14);
+    await click('play');
+    await until(async () => (await slide()) === from - 13 && await isPlaying(), 'slide between the screen and the voice', 15000);
     await click('skip');
     const skipped = await slide();
-    assert.ok(skipped >= 33 && skipped <= 34);
+    assert.ok(skipped >= from - 12 && skipped <= from - 11);
     await until(async () => (await slide()) === skipped + 1, 'voice follows the skip', 10000);
     await click('play');
     await until(async () => !await isPlaying(), 'pause button', 3000);

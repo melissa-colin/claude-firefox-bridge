@@ -22,11 +22,19 @@
   const paragraphs = () => [...document.querySelectorAll('[data-index] p, [data-index] h1, [data-index] h2, [data-index] h3, [data-index] li')]
     .filter((p) => Units.norm(p.textContent));
 
+  // The page holds the paragraphs around the screen, and also the part being read, wherever it is.
+  const onScreen = (p) => { const r = p.getBoundingClientRect(); return r.bottom > -innerHeight && r.top < 2 * innerHeight; };
+
   function current(list = paragraphs()) {
     const marked = [...document.querySelectorAll('[data-index] [class*="active"]')].find((e) => Units.norm(e.textContent));
     if (!marked || !locate) return -1;
     const at = list.findIndex((p) => p === marked || p.contains(marked) || marked.contains(p));
-    return at < 0 ? -1 : locate(list.map((p) => Units.norm(p.textContent)), at);
+    if (at < 0) return -1;
+    // Neighbours in the same part first: the next part in the page may come from far away.
+    const part = list[at].closest('[data-index]');
+    const near = list.filter((p) => part.contains(p));
+    const found = locate(near.map((p) => Units.norm(p.textContent)), near.indexOf(list[at]));
+    return found >= 0 ? found : locate(list.map((p) => Units.norm(p.textContent)), at);
   }
 
   function status() {
@@ -76,7 +84,7 @@
         return true;
       }
       if (document.hidden) return 'far'; // Firefox hardly scrolls a hidden tab
-      const known = units.filter((u) => u >= 0);
+      const known = units.filter((u, k) => u >= 0 && onScreen(list[k]));
       const page = document.scrollingElement;
       const y = page.scrollTop;
       let next;

@@ -6,6 +6,10 @@
 (() => {
   const norm = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 80);
 
+  // Older courses also ask for a pause in the middle of a paragraph: "Mets en pause, et redis... Puis reprends."
+  // Only as an order that starts a sentence: "quand je dis mets en pause" explains how the course works.
+  const STOP = /(?:^|[.!?]\s+)Mets(?:-moi| la lecture)? en pause\b/;
+
   function toUnits(course) {
     const units = [{ slide: 1, kind: 'title', text: `${course.titre.replace(/[\s.]+$/, '')}.` }];
     for (const s of course.slides) {
@@ -21,7 +25,7 @@
         for (const p of m.texte.split(/\n\s*\n/)) {
           const text = p.replace(/\s+/g, ' ').trim();
           // Slides change by themselves: no need to announce them.
-          if (text && norm(text) && !/^Passe à la slide \d+ ?:/.test(text)) units.push({ slide: s.slide, kind: 'text', text });
+          if (text && norm(text) && !/^Passe à la slide \d+ ?:/.test(text)) units.push({ slide: s.slide, kind: STOP.test(text) ? 'stop' : 'text', text });
         }
       }
       if (!units.some((u) => u.slide === s.slide)) units.push({ slide: s.slide, kind: 'text', text: `Slide ${s.slide}.` });
@@ -41,7 +45,12 @@
 
   // What is asked at a pause, and what the voice says next, which usually is the answer.
   function quizAt(units, at) {
-    const task = units[at].text.replace(/^Petite pause\. ?/, '');
+    const stop = units[at].kind === 'stop';
+    let task = units[at].text.replace(/^Petite pause\. ?/, '');
+    if (stop) {
+      task = task.slice(task.search(STOP)).replace(/^[.!?]\s+/, '').replace(/^Mets(?:-moi| la lecture)? en pause(?: ici| maintenant)?[\s,.:]*(?:et |puis )?/, '').replace(/\s*Puis reprends\.$/, '');
+      task = task ? task[0].toUpperCase() + task.slice(1) : units[at].text;
+    }
     const before = [];
     for (let i = at - 1; i >= 0 && units[i].slide === units[at].slide && units[i].kind === 'text'; i--) before.unshift(units[i].text);
     let question = '';
@@ -55,7 +64,7 @@
       else question = sentences.slice(start).join('').trim();
     }
     let next = '';
-    for (let i = at + 2; i < units.length && next.length < 1500 && units[i].kind !== 'pause' && units[i].slide <= units[at].slide + 1; i++) next += `${units[i].text}\n`;
+    for (let i = at + (stop ? 1 : 2); i < units.length && next.length < 1500 && units[i].kind !== 'pause' && units[i].slide <= units[at].slide + 1; i++) next += `${units[i].text}\n`;
     return { task, question: question.slice(0, 2500), next: next.slice(0, 2000).trim() };
   }
 

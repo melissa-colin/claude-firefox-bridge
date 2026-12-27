@@ -36,6 +36,9 @@ test('the question at a pause is shown, without giving the answer away', () => {
   assert.deepEqual([q.question, q.next], ['Pourquoi geler ?', 'Réponse : parce que.']);
   assert.equal(quiz('Les trois S : Sens, Surprise. Clair ?', 'Redis les trois S de mémoire.').question, '');
   assert.equal(quiz('Pourquoi ?', 'Cache la slide et dessine le graphe.').question, '');
+  const u = U.toUnits({ titre: 'T', slides: [{ slide: 1, titre: '', morceaux: [{ type: 'voix', texte: 'Quand je dis mets en pause, arrête. Voilà.\n\nOn a fini. Mets en pause, et essaie de tout redire, de mémoire. Puis reprends.\n\nLa suite.' }] }] });
+  assert.deepEqual(u.map((x) => x.kind), ['title', 'text', 'stop', 'text']);
+  assert.deepEqual(U.quizAt(u, 2), { task: 'Essaie de tout redire, de mémoire.', question: '', next: 'La suite.' });
   assert.match(quiz('Exercice. Question un : a ? Question deux : b ?', 'Réponds par écrit.').question, /Question un/);
   assert.match(quiz('Un QCM. A : oui. B : non.', 'Prends deux minutes.').question, /A : oui/);
 });

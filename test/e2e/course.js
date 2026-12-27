@@ -65,6 +65,7 @@ function pdf(n) {
   const slides = Array.from({ length: N }, (_, i) => ({
     slide: i + 1, titre: `sujet ${i + 1}`, chapitre: i < 30 ? 'Partie A' : 'Partie B',
     morceaux: [{ type: 'voix', texte: `Passe à la slide ${i + 1} : sujet ${i + 1}.\n\nExplication numéro ${i + 1}.\n\nEt voilà.` },
+      ...(QUIZ && i === 4 ? [{ type: 'voix', texte: 'On a fini. Mets en pause, et redis tout de mémoire. Puis reprends.' }] : []),
       ...(i === 2 ? [...(QUIZ ? [{ type: 'voix', texte: 'Bien. Quelle est la capitale de l\'Australie ?' }, { type: 'pause', texte: 'Réponds à voix haute.' }, { type: 'voix', texte: 'Réponse : c\'est Canberra, et non Sydney.' }] : [{ type: 'pause', texte: 'Dessine un chat.' }, { type: 'voix', texte: 'Bravo pour le chat.' }])] : [])],
   }));
   fs.writeFileSync(path.join(course, 'cours.json'), JSON.stringify({ version: 1, slug: 'essai', titre: 'Cours essai', produit: '2026-12-20T10:00:00+01:00', publie: '2026-12-27', minutes: 75, slides }));
@@ -140,6 +141,15 @@ function pdf(n) {
       await say('la capitale est Canberra');
       await until(async () => (await slide()) === 4 && !await visible('yourTurn'), 'goes on by itself', 25000);
       console.log('ok   quiz: right answer, the voice goes on by itself');
+      await until(() => visible('yourTurn'), 'pause asked inside a paragraph', 15000);
+      assert.equal(await get('task'), 'Redis tout de mémoire.');
+      await sleep(1500);
+      assert.equal(await slide(), 5, 'the next slide waits');
+      assert.ok(!await isPlaying());
+      await click('done');
+      await until(async () => (await slide()) === 6 && await isPlaying(), 'goes on with the next slide', 15000);
+      await until(async () => (await slide()) === 7, 'and further', 12000);
+      console.log('ok   quiz: pause asked inside a paragraph');
       return;
     }
     assert.equal(await get('task'), 'Dessine un chat.');

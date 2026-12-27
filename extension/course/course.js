@@ -27,6 +27,8 @@ const images = new Map();
 let quiz = null;
 let verdictNow = null;
 let counter = null;
+let quizUnit = -1;
+let afterStop = null; // where to go on after a pause asked inside a paragraph
 
 // ---------------------------------------------------------------------------
 // Links with the background page and the storage
@@ -228,7 +230,7 @@ function drawScript() {
   const lines = [];
   for (let i = first; i >= 0 && i < units.length && units[i].slide === shownSlide; i++) {
     if (units[i].kind !== 'resume') lines.push(i);
-    if (units[i].kind === 'pause' && i + 1 >= unit && passed !== i + 1) break;
+    if ((units[i].kind === 'pause' || units[i].kind === 'stop') && i + 1 >= unit && passed !== i + 1) break;
   }
   const key = `${slug} ${lines[0]} ${lines.length}`;
   if (box.dataset.key !== key) {
@@ -425,10 +427,16 @@ async function play() {
       return;
     }
     if (slug !== mine) return;
+    const again = afterStop !== null; // the next paragraph had begun: read it from its start
+    if (again) {
+      passed = afterStop;
+      goTo(afterStop);
+      wanted = unit;
+    }
     closeQuiz();
     if (units[unit].kind === 'resume') { passed = unit; drawScript(); }
     const now = await reader('start', { keys: units.map((u) => Units.norm(u.text)) });
-    if (now.unit === unit) await reader('play');
+    if (now.unit === unit && !again) await reader('play');
     else {
       wanted = unit;
       wantedUntil = Date.now() + 20000;
@@ -461,6 +469,15 @@ function onReader(s) {
     else if (Date.now() < wantedUntil) return;
     else wanted = null;
   }
+  // The voice may begin a paragraph or two more before it stops. Further away, the user went on in ElevenReader.
+  if (quiz && s.unit > quizUnit && s.unit <= quizUnit + 3) return;
+  if (quiz) closeQuiz();
+  if (s.unit === unit + 1 && units[unit].kind === 'stop' && passed !== s.unit && playing) {
+    reader('pause').catch(() => {});
+    openQuiz(unit);
+    afterStop = s.unit;
+    return;
+  }
   if (s.unit === unit && units[unit].kind !== 'resume') return;
   if (s.unit !== unit) goTo(s.unit);
   if (units[s.unit].kind === 'resume' && passed !== s.unit && playing) {
@@ -484,6 +501,7 @@ const chatText = () => $('chat').contentDocument && $('chat').contentDocument.ge
 
 function openQuiz(at) {
   quiz = Units.quizAt(units, at);
+  quizUnit = at;
   verdictNow = null;
   stopCount();
   $('question').textContent = quiz.question;
@@ -503,6 +521,7 @@ function openQuiz(at) {
 
 function closeQuiz() {
   stopCount();
+  afterStop = null;
   $('yourTurn').hidden = true;
   if (!quiz) return;
   quiz = null;

@@ -221,6 +221,36 @@ function tellWhere() {
   } });
 }
 
+// What the voice says on this slide. Stops at the next question: what follows may be the answer.
+function drawScript() {
+  const box = $('script');
+  const first = units.findIndex((u) => u.slide === shownSlide && u.kind !== 'title');
+  const lines = [];
+  for (let i = first; i >= 0 && i < units.length && units[i].slide === shownSlide; i++) {
+    if (units[i].kind !== 'resume') lines.push(i);
+    if (units[i].kind === 'pause' && i + 1 >= unit && passed !== i + 1) break;
+  }
+  const key = `${slug} ${lines[0]} ${lines.length}`;
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.replaceChildren(...lines.map((i) => {
+      const b = document.createElement('button');
+      b.textContent = units[i].kind === 'pause' ? units[i].text.replace(/^Petite pause\. ?/, '') : units[i].text;
+      b.title = t('readFromHere');
+      b.addEventListener('click', () => { b.blur(); jumpTo(i); });
+      return b;
+    }));
+    box.scrollTop = 0;
+  }
+  const here = units[unit].kind === 'resume' ? unit - 1 : unit;
+  [...box.children].forEach((b, k) => {
+    if (lines[k] !== here) { b.removeAttribute('aria-current'); return; }
+    if (b.hasAttribute('aria-current')) return;
+    b.setAttribute('aria-current', 'true');
+    box.scrollTop = b.offsetTop - box.offsetTop - 30;
+  });
+}
+
 async function showSlide(n) {
   if (n === shownSlide) return;
   shownSlide = n;
@@ -243,6 +273,7 @@ async function showSlide(n) {
 function goTo(u) {
   unit = u;
   showSlide(units[u].slide);
+  drawScript();
   save({ unit: u, text: Units.norm(units[u].text), slide: units[u].slide, done: false });
 }
 
@@ -277,6 +308,7 @@ async function openCourse(name) {
   if (start < 0 && p.slide) start = Units.firstOf(units, Math.min(p.slide, course.slides.length));
   unit = p.done ? 0 : Math.max(start, 0);
   showSlide(units[unit].slide);
+  drawScript();
   port.postMessage({ op: 'chat', slug });
   if (!$('chat').src) $('chat').src = '../sidebar/sidebar.html';
   drawPlay();
@@ -394,7 +426,7 @@ async function play() {
     }
     if (slug !== mine) return;
     closeQuiz();
-    if (units[unit].kind === 'resume') passed = unit;
+    if (units[unit].kind === 'resume') { passed = unit; drawScript(); }
     const now = await reader('start', { keys: units.map((u) => Units.norm(u.text)) });
     if (now.unit === unit) await reader('play');
     else {
@@ -520,11 +552,15 @@ $('stay').addEventListener('click', stay);
 // Controls
 // ---------------------------------------------------------------------------
 
-async function jump(slide) {
-  if (busy || slide < 1 || slide > course.slides.length) return;
+function jump(slide) {
+  if (slide >= 1 && slide <= course.slides.length) jumpTo(Units.firstOf(units, slide));
+}
+
+async function jumpTo(u) {
+  if (busy) return;
   const go = playing;
   closeQuiz();
-  wanted = Units.firstOf(units, slide);
+  wanted = u;
   wantedUntil = Date.now() + 20000;
   goTo(wanted);
   if (go) {
@@ -544,6 +580,11 @@ $('chatBtn').addEventListener('click', () => {
   $('chat').hidden = !$('chat').hidden;
   $('chatBtn').setAttribute('aria-pressed', String(!$('chat').hidden));
 });
+$('textBtn').addEventListener('click', () => {
+  $('script').hidden = !$('script').hidden;
+  $('textBtn').setAttribute('aria-pressed', String(!$('script').hidden));
+  browser.storage.local.set({ courseTextHidden: $('script').hidden });
+});
 // Writing a question stops the voice.
 $('chat').addEventListener('load', () => {
   const text = $('chat').contentDocument && $('chat').contentDocument.getElementById('text');
@@ -557,7 +598,10 @@ document.addEventListener('keydown', (e) => {
 });
 
 (async () => {
-  readerUrl = (await browser.storage.local.get('readerUrl')).readerUrl || readerUrl;
+  const stored = await browser.storage.local.get(['readerUrl', 'courseTextHidden']);
+  readerUrl = stored.readerUrl || readerUrl;
+  $('script').hidden = !!stored.courseTextHidden;
+  $('textBtn').setAttribute('aria-pressed', String(!$('script').hidden));
   connect();
   const name = decodeURIComponent(location.hash.slice(1));
   if (/^[a-z0-9][a-z0-9-]*$/.test(name)) openCourse(name);

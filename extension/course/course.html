@@ -23,6 +23,7 @@
         <button id="back" class="icon" data-i18n-title="allCourses" data-i18n-aria-label="allCourses"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
         <h1 id="courseTitle"></h1>
         <select id="chapter" data-i18n-aria-label="chapter"></select>
+        <button id="textBtn" class="quiet" aria-pressed="true" data-i18n="slideText"></button>
         <button id="chatBtn" class="quiet" aria-pressed="true" data-i18n="questions"></button>
       </header>
       <div id="slideBox">
@@ -36,6 +37,7 @@
           <button id="stay" class="quiet" data-i18n="stayPaused" hidden></button>
         </div>
       </div>
+      <div id="script" role="region" data-i18n-aria-label="slideText"></div>
       <div id="message" role="status" hidden><span id="messageText"></span> <button id="messageBtn" class="quiet"></button></div>
       <progress id="progress" max="1" value="0"></progress>
       <footer>

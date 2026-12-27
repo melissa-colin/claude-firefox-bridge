@@ -111,6 +111,9 @@ function pdf(n) {
       const chat = (script, args = []) => m.js(`const d = document.getElementById('chat').contentDocument; ${script}`, args);
       assert.equal(await get('question'), 'Quelle est la capitale de l\'Australie ?');
       assert.ok(!(await get('yourTurn')).includes('Canberra'));
+      assert.match(await get('script'), /Explication numéro 3/);
+      assert.ok(!(await get('script')).includes('Canberra'), 'the text must not give the answer');
+      assert.equal(await m.js('return document.querySelector("#script [aria-current]").textContent'), 'Réponds à voix haute.');
       await until(() => chat('return d.querySelectorAll("#model option").length > 5'), 'chat', 20000);
       const say = async (text) => {
         await chat('d.getElementById("model").value = "haiku"; const x = d.getElementById("text"); x.value = arguments[0]; x.dispatchEvent(new Event("input")); d.getElementById("form").requestSubmit()', [text]);
@@ -169,9 +172,20 @@ function pdf(n) {
     assert.equal(await slide(), from - 14);
     await click('play');
     await until(async () => (await slide()) === from - 13 && await isPlaying(), 'slide between the screen and the voice', 15000);
+    // The text on the slide: follows the voice, and a click reads from there.
+    await until(() => m.js('return !document.getElementById("play").disabled'), 'ready', 15000);
+    await click('play');
+    await until(async () => !await isPlaying(), 'pause', 3000);
+    const n = await slide();
+    assert.match(await get('script'), new RegExp(`^Sujet ${n}\\.Explication numéro ${n}\\.Et voilà\\.$`));
+    await m.js('document.querySelectorAll("#script button")[1].click()');
+    assert.equal(await m.js('return document.querySelector("#script [aria-current]").textContent'), `Explication numéro ${n}.`);
+    await shot('15-texte');
+    await click('play');
+    await until(async () => (await slide()) === n + 1 && await isPlaying(), 'read from there', 12000);
     await click('skip');
     const skipped = await slide();
-    assert.ok(skipped >= from - 12 && skipped <= from - 11);
+    assert.ok(skipped >= n + 1 && skipped <= n + 3);
     await until(async () => (await slide()) === skipped + 1, 'voice follows the skip', 10000);
     await click('play');
     await until(async () => !await isPlaying(), 'pause button', 3000);

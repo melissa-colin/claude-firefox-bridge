@@ -14,12 +14,12 @@ test('blocked sites match the domain and its subdomains only', () => {
 });
 
 test('IBANs and card numbers are hidden, other numbers are kept', () => {
-  assert.equal(P.redactText('IBAN FR76 3000 6000 0112 3456 7890 189 fin'), 'IBAN [IBAN masqué] fin');
-  assert.equal(P.redactText('DE89370400440532013000'), '[IBAN masqué]');
-  assert.equal(P.redactText('IBAN DE89 3704 0044 0532 0130 00 BANK'), 'IBAN [IBAN masqué] BANK');
-  assert.equal(P.redactText('4111 1111 1111 1111, 378282246310005'), '[carte masquée], [carte masquée]');
+  assert.equal(P.redactText('IBAN FR76 3000 6000 0112 3456 7890 189 fin'), 'IBAN [IBAN hidden] fin');
+  assert.equal(P.redactText('DE89370400440532013000'), '[IBAN hidden]');
+  assert.equal(P.redactText('IBAN DE89 3704 0044 0532 0130 00 BANK'), 'IBAN [IBAN hidden] BANK');
+  assert.equal(P.redactText('4111 1111 1111 1111, 378282246310005'), '[card hidden], [card hidden]');
   for (const s of ['4111 1111 1111 1112', '1234567890123456', 'tel 06 12 34 56 78', '2026-12-27 10:00', 'AB12 CDEF GHIJ KLMN']) assert.equal(P.redactText(s), s);
-  assert.deepEqual(P.redactDeep({ a: ['4111111111111111', 3, null] }), { a: ['[carte masquée]', 3, null] });
+  assert.deepEqual(P.redactDeep({ a: ['4111111111111111', 3, null] }), { a: ['[card hidden]', 3, null] });
 });
 
 test('secrets in URLs and logs are hidden', () => {
@@ -27,7 +27,7 @@ test('secrets in URLs and logs are hidden', () => {
   for (const s of ['pw', 'abc', 'zz', 'code=9']) assert.ok(!u.includes(s), u);
   assert.match(u, /q=chat/);
   assert.equal(P.hidePasswords('https://a:b@x.com/?user=me&password=z%21#/route=1'), 'https://x.com/?user=me&password=HIDDEN#/route=1');
-  assert.equal(P.redactLog('Authorization: Bearer abcdefgh12345'), 'Authorization: Bearer [masqué]');
+  assert.equal(P.redactLog('Authorization: Bearer abcdefgh12345'), 'Authorization: Bearer [hidden]');
   assert.ok(!P.redactLog('see https://x.com/?token=abc now').includes('abc'));
 });
 
@@ -44,4 +44,20 @@ test('the chat has no built-in tools, and its events are parsed', () => {
 
 test('real key presses are limited to a few keys', async () => {
   for (const k of ['a', 'ctrl+w', 'toString', '--help']) await assert.rejects(pressRealKey(k), /not allowed/);
+});
+
+test('both languages have the same texts, and every text used exists', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = path.join(__dirname, '..', 'extension');
+  const load = (l) => JSON.parse(fs.readFileSync(path.join(dir, '_locales', l, 'messages.json'), 'utf8'));
+  const [en, fr] = [load('en'), load('fr')];
+  assert.deepEqual(Object.keys(en), Object.keys(fr));
+  for (const k of Object.keys(en)) assert.deepEqual(en[k].placeholders, fr[k].placeholders, k);
+  const files = fs.readdirSync(dir, { recursive: true }).filter((f) => /\.(js|html)$/.test(f)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const used = [...files.matchAll(/data-i18n(?:-[a-z-]+)?="(\w+)"|\bt\('(\w+)'|code: '(\w+)'/g)].map((m) => m[1] || m[2] || m[3]);
+  assert.ok(used.length > 40);
+  for (const k of used) assert.ok(en[k], k);
+  const { TOOLS } = require('../host/bridge.js');
+  for (const t of TOOLS) assert.ok(en[`tool_${t.name}`], t.name);
 });

@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html>
 <head>
   <meta charset="utf-8">
-  <title>Connexion demandée par Claude</title>
+  <title data-i18n="approveTitle"></title>
   <link rel="stylesheet" href="../popup/popup.css">
-  <style>body { width: auto; padding: 18px; font-size: 14px; } #site { overflow-wrap: anywhere; } button { margin-right: 6px; }</style>
+  <style>body { width: auto; padding: 18px; font-size: 14px; } #question { overflow-wrap: anywhere; } button { margin-right: 6px; }</style>
 </head>
 <body>
-  <p><b>Autoriser Claude à se connecter à <span id="site">…</span> avec Bitwarden ?</b></p>
-  <p>Claude ne voit pas le mot de passe, mais il pourra ensuite agir avec ton compte.</p>
-  <button id="yes" class="primary" disabled>Se connecter</button>
-  <button id="no">Refuser</button>
+  <p><b id="question"></b></p>
+  <p data-i18n="loginNote"></p>
+  <button id="yes" class="primary" disabled data-i18n="signIn"></button>
+  <button id="no" data-i18n="refuse"></button>
+  <script src="../i18n.js"></script>
   <script src="approve.js"></script>
 </body>
 </html>

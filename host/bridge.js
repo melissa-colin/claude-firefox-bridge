@@ -117,7 +117,7 @@ function runNativeHost() {
       else if (msg.op === 'stop') chat.stop();
       else if (msg.op === 'reset') chat.reset();
     } catch (e) {
-      sendToExtension({ type: 'chat', event: { kind: 'done', error: e.message } });
+      sendToExtension({ type: 'chat', event: { kind: 'done', error: e.message, code: e.chatCode } });
     }
   }
 

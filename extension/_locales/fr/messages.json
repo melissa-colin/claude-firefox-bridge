@@ -1,0 +1,270 @@
+{
+ "extName": {
+  "message": "Caude – Assistant IA et agent web"
+ },
+ "extDescription": {
+  "message": "Discute avec tes pages et laisse l'IA cliquer, remplir et déboguer dans tes onglets. Utilise ton propre Claude Code. Tu autorises chaque site."
+ },
+ "cmdSidebar": {
+  "message": "Ouvrir ou fermer le panneau Caude"
+ },
+ "modelTitle": {
+  "message": "Modèle, pris en compte à la prochaine conversation"
+ },
+ "modelDefault": {
+  "message": "Modèle par défaut"
+ },
+ "newChat": {
+  "message": "Nouvelle conversation"
+ },
+ "newChatTitle": {
+  "message": "Efface la conversation et les autorisations"
+ },
+ "working": {
+  "message": "Claude travaille…"
+ },
+ "approve": {
+  "message": "Autoriser Claude à $ACTION$ sur $SITE$ ?",
+  "placeholders": {
+   "action": {
+    "content": "$1"
+   },
+   "site": {
+    "content": "$2"
+   }
+  }
+ },
+ "approveLogin": {
+  "message": "Autoriser Claude à se connecter à $SITE$ avec Bitwarden ?",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "loginNote": {
+  "message": "Claude ne voit pas le mot de passe, mais il pourra ensuite agir avec ton compte."
+ },
+ "once": {
+  "message": "Une fois"
+ },
+ "always": {
+  "message": "Pour cette conversation"
+ },
+ "refuse": {
+  "message": "Refuser"
+ },
+ "signIn": {
+  "message": "Se connecter"
+ },
+ "placeholder": {
+  "message": "Demande quelque chose à Claude…"
+ },
+ "send": {
+  "message": "Envoyer"
+ },
+ "stop": {
+  "message": "Arrêter"
+ },
+ "empty": {
+  "message": "Claude peut lire l'onglet actif et agir dessus. Il te demande avant d'agir sur un nouveau site."
+ },
+ "notConnected": {
+  "message": "Pas de connexion au programme local."
+ },
+ "shareHost": {
+  "message": "Partager $SITE$",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "blockedForClaude": {
+  "message": "Site bloqué pour Claude"
+ },
+ "pageUnavailable": {
+  "message": "Page non accessible"
+ },
+ "act_click": {
+  "message": "cliquer"
+ },
+ "act_type": {
+  "message": "écrire"
+ },
+ "act_press_key": {
+  "message": "appuyer sur une touche"
+ },
+ "act_select_option": {
+  "message": "choisir une option"
+ },
+ "act_set_file": {
+  "message": "envoyer un fichier"
+ },
+ "act_tab_close": {
+  "message": "fermer l'onglet"
+ },
+ "act_tab_open": {
+  "message": "ouvrir une page"
+ },
+ "act_navigate": {
+  "message": "ouvrir une page"
+ },
+ "tool_tabs_list": {
+  "message": "Regarde les onglets"
+ },
+ "tool_tab_open": {
+  "message": "Ouvre un onglet"
+ },
+ "tool_tab_close": {
+  "message": "Ferme un onglet"
+ },
+ "tool_navigate": {
+  "message": "Change de page"
+ },
+ "tool_read_page": {
+  "message": "Lit la page"
+ },
+ "tool_click": {
+  "message": "Clique"
+ },
+ "tool_type": {
+  "message": "Écrit"
+ },
+ "tool_press_key": {
+  "message": "Appuie sur une touche"
+ },
+ "tool_select_option": {
+  "message": "Choisit une option"
+ },
+ "tool_scroll": {
+  "message": "Fait défiler"
+ },
+ "tool_wait_for": {
+  "message": "Attend"
+ },
+ "tool_set_file": {
+  "message": "Joint un fichier"
+ },
+ "tool_screenshot": {
+  "message": "Fait une capture"
+ },
+ "tool_read_console": {
+  "message": "Lit la console"
+ },
+ "tool_read_network": {
+  "message": "Lit les requêtes réseau"
+ },
+ "tool_login_fill": {
+  "message": "Se connecte avec Bitwarden"
+ },
+ "restarted": {
+  "message": "Claude a redémarré : il a oublié ce qui précède."
+ },
+ "err_hostGone": {
+  "message": "Le programme local s'est arrêté."
+ },
+ "err_noHost": {
+  "message": "Pas de connexion au programme local. Clique sur le bouton de l'extension pour voir pourquoi."
+ },
+ "err_claudeNotFound": {
+  "message": "Claude Code est introuvable sur cet ordinateur. Installe-le, puis relance node host/install.js."
+ },
+ "err_busy": {
+  "message": "Claude répond déjà."
+ },
+ "st_connected": {
+  "message": "Connecté"
+ },
+ "st_connecting": {
+  "message": "Connexion…"
+ },
+ "st_not_installed": {
+  "message": "Programme local non installé"
+ },
+ "st_error": {
+  "message": "Non connecté"
+ },
+ "st_off": {
+  "message": "Désactivé"
+ },
+ "installHint": {
+  "message": "Lance « node host/install.js » dans le dossier du projet."
+ },
+ "tabCount": {
+  "message": "Onglets accessibles à Claude : $N$",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "retry": {
+  "message": "Réessayer"
+ },
+ "openChat": {
+  "message": "Ouvrir le chat"
+ },
+ "optEnabled": {
+  "message": "Autoriser la connexion à Claude"
+ },
+ "optReal": {
+  "message": "Vraies touches clavier"
+ },
+ "optRealNote": {
+  "message": "Claude peut appuyer sur Entrée ou Espace quand un site ignore les clics simulés. Linux seulement."
+ },
+ "optBitwarden": {
+  "message": "Connexion avec Bitwarden"
+ },
+ "optBitwardenNote": {
+  "message": "Claude peut demander à se connecter, tu confirmes à chaque fois. Il ne voit pas le mot de passe. Linux seulement."
+ },
+ "optAllTabs": {
+  "message": "Donner accès à tous mes onglets"
+ },
+ "optAllTabsNote": {
+  "message": "Déconseillé. Sinon Claude n'utilise que ses onglets et ceux que tu partages."
+ },
+ "blockedSites": {
+  "message": "Sites bloqués"
+ },
+ "blockedLabel": {
+  "message": "Sites bloqués, un par ligne"
+ },
+ "save": {
+  "message": "Enregistrer"
+ },
+ "help": {
+  "message": "Aide"
+ },
+ "tabProtected": {
+  "message": "Firefox protège cette page : Claude ne peut pas l'utiliser."
+ },
+ "tabBlocked": {
+  "message": "$SITE$ est bloqué pour Claude.",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "tabShared": {
+  "message": "Claude a accès à cet onglet."
+ },
+ "tabNotShared": {
+  "message": "Claude n'a pas accès à cet onglet."
+ },
+ "unshare": {
+  "message": "Ne plus partager"
+ },
+ "share": {
+  "message": "Partager cet onglet"
+ },
+ "block": {
+  "message": "Bloquer ce site"
+ },
+ "approveTitle": {
+  "message": "Connexion demandée par Claude"
+ }
+}

@@ -64,16 +64,16 @@
       .replace(/\b[A-Z]{2}\d{2}(?:[ \u00a0]?[A-Z0-9]{4}){2,7}(?:[ \u00a0]?[A-Z0-9]{1,3})?\b/g, (m) => {
         // The last group may be the next word: try without it too.
         const compact = m.replace(/[ \u00a0]/g, '');
-        if (isIban(compact)) return '[IBAN masqué]';
+        if (isIban(compact)) return '[IBAN hidden]';
         const parts = m.split(/[ \u00a0]/);
         for (let n = parts.length - 1; n > 2; n--) {
-          if (isIban(parts.slice(0, n).join(''))) return `[IBAN masqué] ${parts.slice(n).join(' ')}`;
+          if (isIban(parts.slice(0, n).join(''))) return `[IBAN hidden] ${parts.slice(n).join(' ')}`;
         }
         return m;
       })
       .replace(/(?<![\d.])\d(?:[ \u00a0-]?\d){12,18}(?!\d)/g, (m) => {
         const digits = m.replace(/\D/g, '');
-        return CARD.test(digits) && luhn(digits) ? '[carte masquée]' : m;
+        return CARD.test(digits) && luhn(digits) ? '[card hidden]' : m;
       });
   }
 
@@ -105,8 +105,8 @@
   // For console messages, where secrets have no fixed place.
   function redactLog(text) {
     return redactText(text)
-      .replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, '[jeton masqué]')
-      .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{8,}/gi, '$1 [masqué]')
+      .replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, '[token hidden]')
+      .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{8,}/gi, '$1 [hidden]')
       .replace(/https?:\/\/[^\s"'<>)]+/g, (m) => redactUrl(m));
   }
 

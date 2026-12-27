@@ -1,12 +1,6 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const TOOL_NAMES = {
-  tabs_list: 'Regarde les onglets', tab_open: 'Ouvre un onglet', tab_close: 'Ferme un onglet', navigate: 'Change de page',
-  read_page: 'Lit la page', click: 'Clique', type: 'Écrit', press_key: 'Appuie sur une touche', select_option: 'Choisit une option',
-  scroll: 'Fait défiler', wait_for: 'Attend', set_file: 'Joint un fichier', screenshot: 'Fait une capture',
-  read_console: 'Lit la console', login_fill: 'Se connecte avec Bitwarden', read_network: 'Lit les requêtes réseau',
-};
 
 let port;
 let windowId;
@@ -27,11 +21,11 @@ function draw(item) {
     renderMarkdown(el, item.text);
   } else if (item.role === 'tool') {
     el.className = `tool ${item.state}`;
-    el.textContent = `${{ running: '…', done: '✓', error: '✗' }[item.state]} ${TOOL_NAMES[item.name] || item.name}`;
+    el.textContent = `${{ running: '…', done: '✓', error: '✗' }[item.state]} ${t(`tool_${item.name}`) || item.name}`;
     el.title = item.input;
   } else {
     el.className = item.role === 'error' ? 'error-box' : item.role;
-    el.textContent = item.text;
+    el.textContent = (item.code && t(item.code)) || item.text;
   }
   return el;
 }
@@ -55,24 +49,24 @@ function render() {
     const p = document.createElement('div');
     p.className = 'empty';
     p.textContent = view.status === 'connected'
-      ? 'Claude peut lire l\'onglet actif et agir dessus. Il te demande avant d\'agir sur un nouveau site.'
-      : `Pas de connexion au programme local.${view.error ? ` ${view.error}` : ''}`;
+      ? t('empty')
+      : `${t('notConnected')}${view.error ? ` ${view.error}` : ''}`;
     log.replaceChildren(p);
   }
   if (atBottom) log.scrollTop = log.scrollHeight;
 
   $('dot').className = `dot ${view.status}`;
-  $('dot').title = view.status === 'connected' ? 'Connecté' : view.error || 'Non connecté';
+  $('dot').title = view.status === 'connected' ? t('st_connected') : view.error || t('st_error');
   $('send').hidden = view.busy;
   $('stop').hidden = !view.busy;
   $('busy').hidden = !view.busy || !!view.approval;
   $('approval').hidden = !view.approval;
   if (view.approval) {
-    $('site').textContent = view.approval.site;
     $('always').hidden = $('loginNote').hidden = true;
     if (view.approval.login) $('loginNote').hidden = false;
     else $('always').hidden = false;
-    $('action').textContent = view.approval.action;
+    $('question').textContent = view.approval.login
+      ? t('approveLogin', view.approval.site) : t('approve', t(`act_${view.approval.action}`), view.approval.site);
   }
 }
 
@@ -83,7 +77,7 @@ async function showTab() {
   const web = tab && /^https?:/.test(tab.url || '');
   const usable = web && !Policy.isBlocked(tab.url, blocked);
   $('withTab').disabled = !usable;
-  $('tabName').textContent = usable ? `Partager ${Policy.hostOf(tab.url)}` : web ? 'Site bloqué pour Claude' : 'Page non accessible';
+  $('tabName').textContent = usable ? t('shareHost', Policy.hostOf(tab.url)) : t(web ? 'blockedForClaude' : 'pageUnavailable');
 }
 
 function submit() {

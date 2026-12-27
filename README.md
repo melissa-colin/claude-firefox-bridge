@@ -1,6 +1,12 @@
-# Browser Bridge+ for Claude Code
+# Caude
 
-A fork of [pies/claude-firefox-bridge](https://github.com/pies/claude-firefox-bridge) by Michał T, which adds:
+<img src="extension/icons/icon.svg" alt="" width="96">
+
+An AI sidebar and browser agent for Firefox. It runs your own Claude Code. In English and French.
+
+Caude is an independent project. It is not made, endorsed or supported by Anthropic, Mozilla or Bitwarden.
+
+It is a fork of [pies/claude-firefox-bridge](https://github.com/pies/claude-firefox-bridge) by Michał T, which adds:
 
 - **A chat sidebar** (`Alt+Shift+K`). It runs your own `claude` command with no shell and no file access, only the browser tools. It asks before Claude acts on a new site.
 - **Console and network**: `read_console` and `read_network`.

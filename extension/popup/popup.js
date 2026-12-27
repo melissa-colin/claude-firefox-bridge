@@ -2,10 +2,6 @@
 
 const $ = (id) => document.getElementById(id);
 
-const STATUS_TEXT = {
-  connected: 'Connecté', connecting: 'Connexion…', 'not-installed': 'Programme local non installé',
-  error: 'Non connecté', off: 'Désactivé',
-};
 let blocked = [];
 
 const send = (cmd, extra) => browser.runtime.sendMessage({ cmd, ...extra });
@@ -13,11 +9,11 @@ const send = (cmd, extra) => browser.runtime.sendMessage({ cmd, ...extra });
 async function render() {
   const s = await send('getState');
   $('dot').className = `dot ${s.status}`;
-  $('status').textContent = STATUS_TEXT[s.status] || s.status;
+  $('status').textContent = t(`st_${s.status.replace('-', '_')}`);
 
   let detail = s.error || '';
-  if (s.status === 'not-installed') detail = 'Lance « node host/install.js » dans le dossier du projet.';
-  else if (s.status === 'connected') detail = `Claude a accès à ${s.tabCount} onglet${s.tabCount > 1 ? 's' : ''}.`;
+  if (s.status === 'not-installed') detail = t('installHint');
+  else if (s.status === 'connected') detail = t('tabCount', String(s.tabCount));
   $('detail').textContent = detail;
   $('detail').hidden = !detail;
   $('reconnect').hidden = !(s.settings.enabled && (s.status === 'error' || s.status === 'not-installed'));
@@ -34,13 +30,13 @@ async function render() {
   const host = usable ? Policy.hostOf(tab.url) : '';
   $('share').hidden = !usable || tab.blocked;
   $('block').hidden = !host || tab.blocked;
-  if (!usable) $('tabInfo').textContent = 'Firefox protège cette page : Claude ne peut pas l\'utiliser.';
-  else if (tab.blocked) $('tabInfo').textContent = `${host} est bloqué pour Claude.`;
+  if (!usable) $('tabInfo').textContent = t('tabProtected');
+  else if (tab.blocked) $('tabInfo').textContent = t('tabBlocked', host);
   else {
-    $('tabInfo').textContent = tab.shared ? 'Claude a accès à cet onglet.' : 'Claude n\'a pas accès à cet onglet.';
-    $('share').textContent = tab.shared ? 'Ne plus partager' : 'Partager cet onglet';
+    $('tabInfo').textContent = t(tab.shared ? 'tabShared' : 'tabNotShared');
+    $('share').textContent = t(tab.shared ? 'unshare' : 'share');
     $('share').onclick = async () => { await send('shareTab', { tabId: tab.id, value: !tab.shared }); render(); };
-    $('block').textContent = 'Bloquer ce site';
+    $('block').textContent = t('block');
     $('block').onclick = async () => {
       await send('shareTab', { tabId: tab.id, value: false });
       await send('setBlocked', { value: [...blocked, host.replace(/^www\./, '')].join('\n') });

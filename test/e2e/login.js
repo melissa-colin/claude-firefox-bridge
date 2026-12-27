@@ -36,11 +36,11 @@ const PAGES = {
     await until(async () => {
       for (const h of await m.cmd('WebDriver:GetWindowHandles')) {
         await m.cmd('WebDriver:SwitchToWindow', { handle: h, focus: false });
-        if (await m.js('return location.pathname === "/approve/approve.html" && document.getElementById("site").textContent !== "…"')) return true;
+        if (await m.js('return location.pathname === "/approve/approve.html" && document.getElementById("question").textContent !== ""')) return true;
       }
       return false;
     }, 'approve window', 8000);
-    assert.equal(await m.js('return document.getElementById("site").textContent'), '127.0.0.1');
+    assert.equal(await m.js('return document.getElementById("question").textContent'), 'Allow Claude to sign in to 127.0.0.1 with Bitwarden?');
     if (process.env.SHOTS) require('fs').writeFileSync(`${process.env.SHOTS}/approbation.png`, Buffer.from(await m.cmd('WebDriver:TakeScreenshot', { full: false }), 'base64'));
     assert.equal(await m.js('return document.activeElement === document.body'), true, 'no button may have the focus');
     await until(() => m.js('return !document.getElementById("yes").disabled'), 'yes enabled');

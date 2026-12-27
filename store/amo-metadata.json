@@ -1,15 +1,23 @@
 {
-  "categories": ["web-development", "tabs"],
+  "categories": [
+    "web-development",
+    "tabs"
+  ],
   "summary": {
-    "en-US": "Lets Claude Code read and use the Firefox tabs you give it: open pages, read them, click, type and take screenshots. Needs the free bridge program from GitHub."
+    "en-US": "Chat with any page and let AI click, fill in forms and debug for you, in your own tabs. Runs your own Claude Code. You approve each site.",
+    "fr": "Discute avec tes pages et laisse l’IA cliquer, remplir et déboguer dans tes onglets. Utilise ton propre Claude Code. Tu autorises chaque site."
   },
   "description": {
-    "en-US": "Browser Bridge for Claude Code lets Claude Code use your Firefox: open pages, read them, click, type, fill forms and take screenshots, with your sign-ins.\n\n<b>You stay in control</b>\n• Claude only uses tabs it opened (in an orange \"Claude\" tab group) and tabs you share from the toolbar button.\n• There is no \"run JavaScript\" tool. Claude can only use a fixed set of actions.\n• The bridge opens no network port. Web pages and other extensions cannot reach it.\n• Password values are never read.\n• Switch it off at any time from the toolbar button.\n\n<b>Setup</b>\nThis extension needs the free, open-source bridge program on your computer (Node.js 18 or later). See https://github.com/pies/claude-firefox-bridge for the 2-minute setup.\n\nThis is an independent project. It is not made by Anthropic or Mozilla."
+    "en-US": "Caude is an AI sidebar and browser agent for Firefox. Ask about the page you are on, or let it do the work: open pages, click, fill in forms, take screenshots, read the console and network requests.\n\n<b>You stay in control</b>\n• It only uses the tabs it opened and the tabs you share.\n• The sidebar asks before acting on a new site.\n• Banks, health, tax and password manager sites are blocked by default.\n• Valid IBANs and card numbers are hidden in page text (not in screenshots).\n• It opens no network port.\n\n<b>Bitwarden sign-in (Linux)</b>\nCaude can ask Bitwarden to fill in a login. You confirm each time, and the password is hidden from the AI.\n\n<b>Requirements</b>\nClaude Code and the free, open-source local program (Node.js 20 or later). Setup: https://github.com/melissa-colin/claude-firefox-bridge\nWhat the AI reads is sent to your Claude Code provider.\n\nCaude runs Claude Code. It is an independent project, not made, endorsed or supported by Anthropic, Mozilla or Bitwarden. Based on Browser Bridge by pies (MIT)."
   },
-  "homepage": { "en-US": "https://github.com/pies/claude-firefox-bridge" },
-  "support_url": { "en-US": "https://github.com/pies/claude-firefox-bridge/issues" },
+  "homepage": {
+    "en-US": "https://github.com/melissa-colin/claude-firefox-bridge"
+  },
+  "support_url": {
+    "en-US": "https://github.com/melissa-colin/claude-firefox-bridge/issues"
+  },
   "version": {
     "license": "MIT",
-    "approval_notes": "The extension talks only to its native messaging host (host/bridge.js in the GitHub repository, no dependencies), which Claude Code drives over MCP. content.js is injected on demand with tabs.executeScript({file}) only into tabs the user allowed. No remote code, no eval, no minified code, no build step: the submitted files are the source. To test: install the host with `node host/install.js` from https://github.com/pies/claude-firefox-bridge, then use the MCP tools from Claude Code, or run test/bridge.test.js."
+    "approval_notes": "The extension talks only to its native messaging host (host/bridge.js in the GitHub repository, no dependencies), which Claude Code drives over MCP. console-capture.js is registered for all pages only while Claude has tabs, and removes itself in other tabs. content.js is injected on demand with tabs.executeScript({file}) only into tabs the user allowed. No remote code, no eval, no minified code, no build step: the submitted files are the source. To test: install the host with `node host/install.js` from https://github.com/melissa-colin/claude-firefox-bridge, then use the MCP tools from Claude Code, or run npm test and npm run test:e2e."
   }
 }

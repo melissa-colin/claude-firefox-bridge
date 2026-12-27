@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "Browser Bridge+ for Claude Code",
-  "version": "0.3.0",
-  "description": "Claude dans Firefox : panneau de chat et outils pour Claude Code (pages, iframes, console, réseau, captures).",
+  "name": "__MSG_extName__",
+  "version": "0.4.0",
+  "description": "__MSG_extDescription__",
   "homepage_url": "https://github.com/melissa-colin/claude-firefox-bridge",
   "icons": {
     "48": "icons/icon.svg",
@@ -28,7 +28,7 @@
   },
   "browser_action": {
     "default_icon": "icons/icon.svg",
-    "default_title": "Browser Bridge for Claude Code",
+    "default_title": "Caude",
     "default_popup": "popup/popup.html"
   },
   "browser_specific_settings": {
@@ -44,7 +44,7 @@
     }
   },
   "sidebar_action": {
-    "default_title": "Claude",
+    "default_title": "Caude",
     "default_panel": "sidebar/sidebar.html",
     "default_icon": "icons/icon.svg",
     "open_at_install": false
@@ -54,7 +54,8 @@
       "suggested_key": {
         "default": "Alt+Shift+K"
       },
-      "description": "Ouvrir ou fermer le chat Claude"
+      "description": "__MSG_cmdSidebar__"
     }
-  }
+  },
+  "default_locale": "en"
 }

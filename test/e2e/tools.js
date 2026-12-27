@@ -46,7 +46,7 @@ Promise.reject(new Error('promesse'))</script>`,
       page = await until(async () => { const p = await call('read_page', { tabId }); return /Valider/.test(p) && p; }, 'iframe text');
       assert.match(page, /\[f\d+:e\d+\] textbox "Nom"/);
       assert.match(page, /Contenu srcdoc/);
-      assert.match(page, /IBAN masqué/);
+      assert.match(page, /IBAN hidden/);
       assert.match(page, /blocked site/);
       assert.ok(!page.includes('SOLDE') && !page.includes('3000 6000'));
       assert.equal(page.split('Dans le cadre').length, 2, 'hidden iframe must be skipped');
@@ -61,7 +61,7 @@ Promise.reject(new Error('promesse'))</script>`,
     });
     await check('read_console: logs, errors, iframe, secrets hidden', async () => {
       const c = await until(async () => { const x = await call('read_console', { tabId }); return /promesse/.test(x) && /oups/.test(x) && /cadre/.test(x) && x; }, 'console', 4000).catch(async (e) => { throw new Error(`${e.message}\n${await call('read_console', { tabId })}`); });
-      assert.match(c, /\[log\] bonjour \{"a":1\} Bearer \[masqué\]/);
+      assert.match(c, /\[log\] bonjour \{"a":1\} Bearer \[hidden\]/);
       assert.match(c, /\[error\] TypeError: casse/);
       assert.match(c, /\[warn\] \(f\d+\) depuis le cadre/);
       // Another tab of the user: nothing recorded, console put back.

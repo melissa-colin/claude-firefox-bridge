@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html>
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="popup.css">
@@ -7,7 +7,7 @@
 <body>
   <header>
     <img src="../icons/icon.svg" alt="" width="24" height="24">
-    <h1>Claude dans Firefox</h1>
+    <h1>Caude</h1>
   </header>
 
   <section class="status">
@@ -15,8 +15,8 @@
     <span id="status">…</span>
   </section>
   <p id="detail" class="detail" hidden></p>
-  <button id="reconnect" hidden>Réessayer</button>
-  <p><button id="openChat" class="primary">Ouvrir le chat</button></p>
+  <button id="reconnect" hidden data-i18n="retry"></button>
+  <p><button id="openChat" class="primary" data-i18n="openChat"></button></p>
 
   <section class="tab">
     <p id="tabInfo"></p>
@@ -26,29 +26,30 @@
 
   <label class="row">
     <input type="checkbox" id="enabled">
-    <span>Autoriser la connexion à Claude</span>
+    <span data-i18n="optEnabled"></span>
   </label>
   <label class="row">
     <input type="checkbox" id="realInput">
-    <span>Vraies touches clavier<br><small>Claude peut appuyer sur Entrée ou Espace quand un site ignore les clics simulés.</small></span>
+    <span><span data-i18n="optReal"></span><br><small data-i18n="optRealNote"></small></span>
   </label>
   <label class="row">
     <input type="checkbox" id="bitwarden">
-    <span>Connexion avec Bitwarden<br><small>Claude peut demander à se connecter, tu confirmes à chaque fois. Il ne voit pas le mot de passe.</small></span>
+    <span><span data-i18n="optBitwarden"></span><br><small data-i18n="optBitwardenNote"></small></span>
   </label>
   <label class="row warn">
     <input type="checkbox" id="allTabs">
-    <span>Donner accès à tous mes onglets<br><small>Déconseillé. Sinon Claude n'utilise que ses onglets et ceux que tu partages.</small></span>
+    <span><span data-i18n="optAllTabs"></span><br><small data-i18n="optAllTabsNote"></small></span>
   </label>
 
   <details>
-    <summary>Sites bloqués</summary>
-    <textarea id="blocked" rows="7" spellcheck="false" aria-label="Sites bloqués, un par ligne"></textarea>
-    <button id="saveBlocked">Enregistrer</button>
+    <summary data-i18n="blockedSites"></summary>
+    <textarea id="blocked" rows="7" spellcheck="false" data-i18n-aria-label="blockedLabel"></textarea>
+    <button id="saveBlocked" data-i18n="save"></button>
   </details>
 
-  <footer><a href="https://github.com/melissa-colin/claude-firefox-bridge#readme" target="_blank" rel="noopener">Aide</a></footer>
+  <footer><a href="https://github.com/melissa-colin/claude-firefox-bridge#readme" target="_blank" rel="noopener" data-i18n="help"></a></footer>
   <script src="../policy.js"></script>
+  <script src="../i18n.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

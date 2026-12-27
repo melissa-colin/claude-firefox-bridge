@@ -134,9 +134,9 @@ async function markTab(id) {
   await browser.browserAction.setBadgeBackgroundColor({ tabId: id, color: '#c96442' }).catch(() => {});
 }
 
-const GROUP_TITLE = 'Claude';
+const GROUP_TITLE = 'Caude';
 
-// A "Claude" group that is already open in the window, for example from before the extension restarted.
+// A "Caude" group that is already open in the window, for example from before the extension restarted.
 async function findClaudeGroup(windowId) {
   if (!browser.tabGroups || !browser.tabGroups.query) return undefined;
   try {

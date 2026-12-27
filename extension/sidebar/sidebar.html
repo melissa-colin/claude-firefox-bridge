@@ -1,39 +1,40 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html>
 <head>
   <meta charset="utf-8">
-  <title>Claude</title>
+  <title>Caude</title>
   <link rel="stylesheet" href="sidebar.css">
 </head>
 <body>
   <header>
     <span id="dot" class="dot"></span>
-    <select id="model" title="Modèle, pris en compte à la prochaine conversation">
-      <option value="">Modèle par défaut</option>
+    <select id="model" data-i18n-title="modelTitle">
+      <option value="" data-i18n="modelDefault"></option>
       <option value="opus">Opus</option>
       <option value="sonnet">Sonnet</option>
       <option value="haiku">Haiku</option>
     </select>
-    <button id="reset" title="Efface la conversation et les autorisations">Nouvelle conversation</button>
+    <button id="reset" data-i18n-title="newChatTitle" data-i18n="newChat"></button>
   </header>
   <main id="log" aria-live="polite"></main>
-  <p id="busy" class="note" hidden>Claude travaille…</p>
+  <p id="busy" class="note" hidden data-i18n="working"></p>
   <section id="approval" hidden>
-    <p><b>Autoriser Claude à <span id="action"></span> sur <span id="site"></span> ?</b></p>
-    <p id="loginNote" class="note">Claude ne voit pas le mot de passe, mais il pourra ensuite agir avec ton compte.</p>
+    <p><b id="question"></b></p>
+    <p id="loginNote" class="note" data-i18n="loginNote"></p>
     <div>
-      <button data-answer="once" class="primary">Une fois</button>
-      <button data-answer="always" id="always">Pour cette conversation</button>
-      <button data-answer="no">Refuser</button>
+      <button data-answer="once" class="primary" data-i18n="once"></button>
+      <button data-answer="always" id="always" data-i18n="always"></button>
+      <button data-answer="no" data-i18n="refuse"></button>
     </div>
   </section>
   <form id="form">
-    <textarea id="text" rows="3" placeholder="Demande quelque chose à Claude…"></textarea>
+    <textarea id="text" rows="3" data-i18n-placeholder="placeholder"></textarea>
     <label id="tabRow"><input type="checkbox" id="withTab" checked> <span id="tabName"></span></label>
-    <button id="send" class="primary">Envoyer</button>
-    <button id="stop" type="button" hidden>Arrêter</button>
+    <button id="send" class="primary" data-i18n="send"></button>
+    <button id="stop" type="button" hidden data-i18n="stop"></button>
   </form>
   <script src="../policy.js"></script>
+  <script src="../i18n.js"></script>
   <script src="markdown.js"></script>
   <script src="sidebar.js"></script>
 </body>

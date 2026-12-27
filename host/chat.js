@@ -74,7 +74,7 @@ class Chat {
 
   start(model) {
     const bin = findClaude(this.stateDir);
-    if (!bin) throw new Error('Commande claude introuvable. Relance node host/install.js.');
+    if (!bin) throw Object.assign(new Error('Claude Code was not found. Run node host/install.js again.'), { chatCode: 'err_claudeNotFound' });
     const cwd = path.join(this.stateDir, 'chat');
     fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
     const env = { ...process.env, PATH: [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter) };
@@ -107,11 +107,11 @@ class Chat {
       if (this.busy) { this.busy = false; this.emit({ kind: 'done', error: text, ended: true }); }
     };
     proc.on('error', (e) => ended(e.message));
-    proc.on('exit', (code) => ended(stderr.trim() || `Claude s'est arrêté (code ${code}).`));
+    proc.on('exit', (code) => ended(stderr.trim() || `Claude Code stopped (code ${code}).`));
   }
 
   send(text, model) {
-    if (this.busy) throw new Error('Claude répond déjà.');
+    if (this.busy) throw Object.assign(new Error('Claude is already answering.'), { chatCode: 'err_busy' });
     if (!this.proc) this.start(model);
     this.busy = true;
     this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] } });

@@ -39,15 +39,15 @@ function onChatEvent(e) {
     chat.busy = false;
     if (chat.approval && chat.approval.source === 'chat') answerApproval('no');
     for (const i of chat.items) if (i.role === 'tool' && i.state === 'running') i.state = 'error';
-    if (e.error) chat.items.push({ role: 'error', text: e.error });
-    if (e.ended) chat.items.push({ role: 'note', text: 'Claude a redémarré : il a oublié ce qui précède.' });
+    if (e.error || e.code) chat.items.push({ role: 'error', text: e.error || '', code: e.code });
+    if (e.ended) chat.items.push({ role: 'note', text: '', code: 'restarted' });
   }
   chatChanged();
 }
 
 function chatHostGone() {
   answerApproval('no');
-  if (chat.busy) onChatEvent({ kind: 'done', error: 'Le programme local s\'est arrêté.', ended: true });
+  if (chat.busy) onChatEvent({ kind: 'done', code: 'err_hostGone', ended: true });
   else if (chat.items.length) onChatEvent({ kind: 'done', ended: true });
   approvedSites.clear();
 }
@@ -55,7 +55,7 @@ function chatHostGone() {
 async function sendChat({ text, model, windowId, withTab }) {
   if (chat.busy || !String(text || '').trim()) return;
   if (!port || state.status !== 'connected') {
-    onChatEvent({ kind: 'done', error: 'Pas de connexion au programme local. Ouvre le bouton de l\'extension pour voir pourquoi.' });
+    onChatEvent({ kind: 'done', code: 'err_noHost' });
     return;
   }
   chat.busy = true;
@@ -70,7 +70,7 @@ async function sendChat({ text, model, windowId, withTab }) {
       prefix = `[Firefox: active tab tabId=${tab.id} on ${Policy.hostOf(tab.url)}]\n`;
     }
   }
-  if (!port) { onChatEvent({ kind: 'done', error: 'Le programme local s\'est arrêté.' }); return; }
+  if (!port) { onChatEvent({ kind: 'done', code: 'err_hostGone' }); return; }
   port.postMessage({ type: 'chat', op: 'send', text: prefix + text, model });
 }
 
@@ -101,10 +101,8 @@ browser.runtime.onConnect.addListener((p) => {
 // Approval of sites
 // ---------------------------------------------------------------------------
 
-const ACTIONS = {
-  click: 'cliquer', type: 'écrire', press_key: 'appuyer sur une touche', select_option: 'choisir une option',
-  set_file: 'envoyer un fichier', tab_close: 'fermer l\'onglet', tab_open: 'ouvrir une page', navigate: 'ouvrir une page',
-};
+// Tools that need an approved site. Each has a text act_<name> in _locales.
+const ACTIONS = new Set(['click', 'type', 'press_key', 'select_option', 'set_file', 'tab_close', 'tab_open', 'navigate']);
 let approvalQueue = Promise.resolve();
 
 function answerApproval(answer) {
@@ -136,7 +134,7 @@ function askApproval(site, action, { login = false, source = 'chat' } = {}) {
 
 // Every login is confirmed, also for Claude Code in a terminal: its own permission
 // mode may accept tools without asking.
-const askLogin = (site, source) => askApproval(site, 'se connecter avec Bitwarden', { login: true, source });
+const askLogin = (site, source) => askApproval(site, 'login', { login: true, source });
 
 async function openApproveWindow(approval) {
   try {
@@ -171,10 +169,10 @@ async function siteOfRequest(method, params) {
 
 // Requests from the sidebar chat. Claude Code in a terminal has its own permission prompts.
 async function handleChatRequest(method, params) {
-  if (Object.prototype.hasOwnProperty.call(ACTIONS, method)) {
+  if (ACTIONS.has(method)) {
     const site = await siteOfRequest(method, params);
     if (site && !approvedSites.has(site)) {
-      const answer = await askApproval(site, ACTIONS[method]);
+      const answer = await askApproval(site, method);
       if (answer === 'always') approvedSites.add(site);
       else if (answer !== 'once') throw new Error(`The user did not allow this on ${site}. Do not try another way.`);
       if ((await siteOfRequest(method, params)) !== site) throw new Error('The page changed while waiting for the user. Read it again.');

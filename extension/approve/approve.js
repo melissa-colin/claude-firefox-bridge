@@ -6,7 +6,7 @@
 (async () => {
   const site = await browser.runtime.sendMessage({ cmd: 'getApproval' });
   if (!site) { window.close(); return; }
-  document.getElementById('site').textContent = site;
+  document.getElementById('question').textContent = t('approveLogin', site);
   const answer = (value) => browser.runtime.sendMessage({ cmd: 'answerApproval', site, answer: value });
   document.getElementById('yes').addEventListener('click', () => answer('once'));
   document.getElementById('no').addEventListener('click', () => answer('no'));

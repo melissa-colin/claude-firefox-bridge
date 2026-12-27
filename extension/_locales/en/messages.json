@@ -1,0 +1,270 @@
+{
+ "extName": {
+  "message": "Caude – AI Sidebar & Browser Agent"
+ },
+ "extDescription": {
+  "message": "Chat with any page and let AI click, fill in forms and debug for you, in your own tabs. Runs your own Claude Code. You approve each site."
+ },
+ "cmdSidebar": {
+  "message": "Open or close the Caude sidebar"
+ },
+ "modelTitle": {
+  "message": "Model, used from the next conversation"
+ },
+ "modelDefault": {
+  "message": "Default model"
+ },
+ "newChat": {
+  "message": "New conversation"
+ },
+ "newChatTitle": {
+  "message": "Clears the conversation and the permissions"
+ },
+ "working": {
+  "message": "Claude is working…"
+ },
+ "approve": {
+  "message": "Allow Claude to $ACTION$ on $SITE$?",
+  "placeholders": {
+   "action": {
+    "content": "$1"
+   },
+   "site": {
+    "content": "$2"
+   }
+  }
+ },
+ "approveLogin": {
+  "message": "Allow Claude to sign in to $SITE$ with Bitwarden?",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "loginNote": {
+  "message": "Claude does not see the password, but it can then act with your account."
+ },
+ "once": {
+  "message": "Once"
+ },
+ "always": {
+  "message": "For this conversation"
+ },
+ "refuse": {
+  "message": "Don't allow"
+ },
+ "signIn": {
+  "message": "Sign in"
+ },
+ "placeholder": {
+  "message": "Ask Claude something…"
+ },
+ "send": {
+  "message": "Send"
+ },
+ "stop": {
+  "message": "Stop"
+ },
+ "empty": {
+  "message": "Claude can read the active tab and act on it. It asks you before acting on a new site."
+ },
+ "notConnected": {
+  "message": "Not connected to the local program."
+ },
+ "shareHost": {
+  "message": "Share $SITE$",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "blockedForClaude": {
+  "message": "Site blocked for Claude"
+ },
+ "pageUnavailable": {
+  "message": "Page not available"
+ },
+ "act_click": {
+  "message": "click"
+ },
+ "act_type": {
+  "message": "type"
+ },
+ "act_press_key": {
+  "message": "press a key"
+ },
+ "act_select_option": {
+  "message": "choose an option"
+ },
+ "act_set_file": {
+  "message": "upload a file"
+ },
+ "act_tab_close": {
+  "message": "close the tab"
+ },
+ "act_tab_open": {
+  "message": "open a page"
+ },
+ "act_navigate": {
+  "message": "open a page"
+ },
+ "tool_tabs_list": {
+  "message": "Looks at the tabs"
+ },
+ "tool_tab_open": {
+  "message": "Opens a tab"
+ },
+ "tool_tab_close": {
+  "message": "Closes a tab"
+ },
+ "tool_navigate": {
+  "message": "Goes to a page"
+ },
+ "tool_read_page": {
+  "message": "Reads the page"
+ },
+ "tool_click": {
+  "message": "Clicks"
+ },
+ "tool_type": {
+  "message": "Types"
+ },
+ "tool_press_key": {
+  "message": "Presses a key"
+ },
+ "tool_select_option": {
+  "message": "Chooses an option"
+ },
+ "tool_scroll": {
+  "message": "Scrolls"
+ },
+ "tool_wait_for": {
+  "message": "Waits"
+ },
+ "tool_set_file": {
+  "message": "Attaches a file"
+ },
+ "tool_screenshot": {
+  "message": "Takes a screenshot"
+ },
+ "tool_read_console": {
+  "message": "Reads the console"
+ },
+ "tool_read_network": {
+  "message": "Reads network requests"
+ },
+ "tool_login_fill": {
+  "message": "Signs in with Bitwarden"
+ },
+ "restarted": {
+  "message": "Claude restarted: it no longer remembers the messages above."
+ },
+ "err_hostGone": {
+  "message": "The local program stopped."
+ },
+ "err_noHost": {
+  "message": "Not connected to the local program. Click the toolbar button to see why."
+ },
+ "err_claudeNotFound": {
+  "message": "Claude Code was not found on this computer. Install it, then run node host/install.js again."
+ },
+ "err_busy": {
+  "message": "Claude is already answering."
+ },
+ "st_connected": {
+  "message": "Connected"
+ },
+ "st_connecting": {
+  "message": "Connecting…"
+ },
+ "st_not_installed": {
+  "message": "Local program not installed"
+ },
+ "st_error": {
+  "message": "Not connected"
+ },
+ "st_off": {
+  "message": "Switched off"
+ },
+ "installHint": {
+  "message": "Run \"node host/install.js\" in the project folder."
+ },
+ "tabCount": {
+  "message": "Tabs Claude can use: $N$",
+  "placeholders": {
+   "n": {
+    "content": "$1"
+   }
+  }
+ },
+ "retry": {
+  "message": "Try again"
+ },
+ "openChat": {
+  "message": "Open the chat"
+ },
+ "optEnabled": {
+  "message": "Let Claude connect"
+ },
+ "optReal": {
+  "message": "Real key presses"
+ },
+ "optRealNote": {
+  "message": "Claude can press Enter or Space when a site ignores simulated clicks. Linux only."
+ },
+ "optBitwarden": {
+  "message": "Sign in with Bitwarden"
+ },
+ "optBitwardenNote": {
+  "message": "Claude can ask to sign in, and you confirm each time. It does not see the password. Linux only."
+ },
+ "optAllTabs": {
+  "message": "Give access to all my tabs"
+ },
+ "optAllTabsNote": {
+  "message": "Not recommended. Otherwise Claude only uses its own tabs and those you share."
+ },
+ "blockedSites": {
+  "message": "Blocked sites"
+ },
+ "blockedLabel": {
+  "message": "Blocked sites, one per line"
+ },
+ "save": {
+  "message": "Save"
+ },
+ "help": {
+  "message": "Help"
+ },
+ "tabProtected": {
+  "message": "Firefox protects this page: Claude cannot use it."
+ },
+ "tabBlocked": {
+  "message": "$SITE$ is blocked for Claude.",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "tabShared": {
+  "message": "Claude can use this tab."
+ },
+ "tabNotShared": {
+  "message": "Claude cannot use this tab."
+ },
+ "unshare": {
+  "message": "Stop sharing"
+ },
+ "share": {
+  "message": "Share this tab"
+ },
+ "block": {
+  "message": "Block this site"
+ },
+ "approveTitle": {
+  "message": "Sign-in requested by Claude"
+ }
+}

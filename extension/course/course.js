@@ -172,7 +172,8 @@ async function showLibrary() {
   let found;
   try { found = await ask('list'); } catch (e) { $('libraryNote').textContent = e.message; return; }
   const { root, courses } = found;
-  $('libraryNote').textContent = courses && courses.length ? '' : t(courses ? 'noCourses' : 'noCourseFolder', root);
+  $('libraryNote').textContent = courses ? '' : t('noCourseFolder', root);
+  $('howTo').hidden = !!(courses && courses.length > 2);
   await saving;
   const progress = await allProgress();
   // Newest course first, by the date it was made.
@@ -237,7 +238,7 @@ function drawScript() {
     box.dataset.key = key;
     box.replaceChildren(...lines.map((i) => {
       const b = document.createElement('button');
-      b.textContent = units[i].kind === 'pause' ? units[i].text.replace(/^Petite pause\. ?/, '') : units[i].text;
+      b.textContent = units[i].task || units[i].text;
       b.title = t('readFromHere');
       b.addEventListener('click', () => { b.blur(); jumpTo(i); });
       return b;

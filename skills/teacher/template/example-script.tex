@@ -1,0 +1,164 @@
+% Narration of the example chapter
+\chapitre{Les fonctions d'activation}
+
+\slide{c01:titre}{le chapitre sur les fonctions d'activation}
+On attaque les fonctions d'activation. Bonne nouvelle : c'est le chapitre le plus visuel, et une courbe se retient bien mieux qu'une formule. À la fin, pour chaque activation, tu sauras la dessiner de tête, dire entre quelles valeurs elle sort, ce que vaut sa dérivée, et à quoi elle sert. Pour chacune, je te donne une image à garder.
+
+\slide{c01:nonlin}{le point de départ : sans activation, tout s'effondre}
+Rappel : le neurone calcule a, la somme des w j fois x j, plus le biais b, puis il sort h égale g de a.
+
+À gauche, l'identité, g de a égale a : une droite en diagonale. Sa dérivée, en pointillé orange, vaut un partout. C'est le fil direct : ce qui entre ressort.
+
+La question clé : si on empile deux couches avec l'identité, on développe, et on obtient une nouvelle matrice, W deux W un, fois x, plus un nouveau biais. Une seule couche linéaire. Avec cent couches, pareil. Ce petit calcul tient en une ligne.
+
+L'image : cent calques transparents empilés, c'est toujours un seul calque. Donc l'identité ne sert jamais en couche cachée. En sortie d'une régression, par contre, c'est exactement ce qu'il faut.
+
+\slide{c01:seuil}{Heaviside et signe : l'interrupteur}
+La plus ancienne. En orange, la fonction de Heaviside, en anglais step function : zéro à gauche, puis un saut d'un coup à un. En bleu, la fonction signe : moins un à gauche, plus un à droite. Deux marches d'escalier.
+
+C'est l'activation du perceptron de Rosenblatt : le neurone s'allume quand la somme pondérée dépasse zéro.
+
+Le problème : elles sont discontinues, et leur dérivée vaut zéro partout. Or la descente de gradient a besoin de la dérivée pour savoir dans quel sens bouger les poids. Un interrupteur ne te dit pas de combien tourner le bouton. Donc pas de seuil en couche cachée.
+
+\slide{c01:sigmoide}{la sigmoïde, le S qui donne une probabilité}
+La sigmoïde : sigma de a égale un sur un plus exponentielle de moins a. Suis la courbe bleue : elle part à plat près de zéro, monte en S, passe par un demi en zéro, puis plafonne à un.
+
+C'est Heaviside adouci : un variateur de lumière au lieu d'un interrupteur. Comme elle sort entre zéro et un, on la lit comme une probabilité. S comme Sûr : de sûr que non à sûr que oui.
+
+La cloche orange, c'est sa dérivée : sigma fois, un moins sigma. Maximum en zéro, où sigma vaut un demi. Un demi fois un demi : un quart. Répète : la dérivée de la sigmoïde ne dépasse jamais un quart.
+
+Usage : sortie d'une classification binaire, et portes des LSTM. Défaut : plate aux deux bouts, elle sature.
+
+\pauseaudio{Ferme les yeux et redessine la sigmoïde : à plat à zéro, le S, un demi au centre, plafond à un. Puis sa cloche d'un quart.}
+
+\slide{c01:tanh}{tanh, la sigmoïde centrée et étirée}
+La tangente hyperbolique, tanh. En gris clair, la sigmoïde en rappel. Même S, mais la tanh descend à moins un, monte à plus un, et passe par zéro au centre. Elle est centrée.
+
+Le lien : tanh de a sur deux égale deux sigma de a moins un. On étire la sigmoïde deux fois plus haut, et on la descend de un. Et ce que la sigmoïde est à Heaviside, la tanh l'est au signe. Retiens les couples : Heaviside donne sigmoïde, signe donne tanh.
+
+Sa dérivée, un moins tanh au carré, vaut un en zéro : une cloche quatre fois plus haute que celle de la sigmoïde.
+
+Usage : couches cachées classiques et réseaux récurrents. Défaut : elle sature aussi. Mnémo : T comme Tout est centré.
+
+\slide{c01:relu}{ReLU, la crosse de hockey}
+La star des couches cachées : la ReLU, Rectified Linear Unit. ReLU de a égale le maximum de a et de zéro.
+
+Regarde : à gauche, collée au sol. Puis une ligne droite qui monte à quarante cinq degrés. Une crosse de hockey. Rien en dessous de zéro, tout passe au-dessus.
+
+Sa dérivée, en orange : zéro à gauche, un à droite. Une porte, fermée ou grande ouverte.
+
+Elle s'entraîne beaucoup plus vite, et comme sa dérivée vaut un côté actif, elle ne rétrécit pas le gradient. C'est le choix par défaut des MLP et des CNN.
+
+Son défaut : quand a est négatif, gradient nul. Un neurone qui reste toujours de ce côté n'apprend plus : on parle de neurone mort, en anglais dying ReLU.
+
+\slide{c01:variantes}{les cousines de ReLU : Leaky ReLU, ELU, softplus}
+Trois cousines, À droite, elles ressemblent à la ReLU. Regarde surtout la partie gauche.
+
+En vert, la Leaky ReLU : maximum de a et de zéro virgule un fois a. À gauche, une petite pente. C'est la rampe qui fuit : la dérivée vaut zéro virgule un, jamais zéro. Plus de neurone mort.
+
+En violet, ELU : a à droite, alpha fois, exponentielle de a moins un, à gauche. Un toboggan qui plonge en douceur et se pose sur le plancher moins alpha.
+
+En orange, softplus : logarithme de un plus exponentielle de a. La ReLU poncée : coin arrondi, jamais nulle. Bonus : sa dérivée est exactement la sigmoïde.
+
+On les appelle des rectifieurs : leur dérivée n'est pas proche de zéro.
+
+\pauseaudio{Redis à voix haute en regardant le graphique : la rampe qui fuit, le toboggan doux, la ReLU poncée.}
+
+\slide{c01:softmax}{softmax, des scores aux parts de gâteau}
+Softmax est à part : elle s'applique à tout un vecteur de scores. Elle revient dans l'attention des Transformers.
+
+À gauche, trois scores bruts, les logits : deux, un, et zéro virgule un. Après softmax, le camembert : environ zéro virgule soixante six, zéro virgule vingt quatre, et zéro virgule dix. Le tout fait un.
+
+La formule : y k égale exponentielle de a k, divisée par la somme des exponentielles. L'exponentielle rend tout positif, la division fait sommer à un. Le plus grand score garde la plus grosse part.
+
+Usage : sortie multiclasse, avec l'entropie croisée. Défaut pratique : l'exponentielle explose, donc on soustrait d'abord le maximum.
+
+L'image : soft max, un max adouci. Le gagnant prend la plus grosse part, mais personne n'a zéro.
+
+\slide{c01:galerie}{la galerie, la planche à photographier}
+Toute la famille sur une planche. En haut : Heaviside, l'interrupteur zéro ou un. Le signe, l'interrupteur moins un ou plus un. L'identité, le fil direct. La sigmoïde, le S de zéro à un. La tanh, le S centré de moins un à un.
+
+En bas : la ReLU, la crosse de hockey. La Leaky ReLU, la rampe qui fuit, pente exagérée pour que tu la voies. ELU, le toboggan qui se pose sous zéro. Softplus, la ReLU poncée. Et softmax, les parts de gâteau.
+
+La logique : en haut, les anciennes, bornées, sauf l'identité. En bas, les modernes, qui montent sans limite, sauf softmax.
+
+\pauseaudio{Regarde la planche dix secondes, puis ferme les yeux et redessine les dix courbes dans l'ordre.}
+
+\slide{c01:exo-courbes}{exercice : quatre courbes sans légende}
+Exercice de reconnaissance, comme à l'examen. Quatre courbes, A, B, C et D. Pour chacune : quelle fonction, quelle plage de sortie, et est-ce qu'on la met en couche cachée, en sortie, ou est-ce autre chose. Indice pour C : c'est la dérivée d'une activation déjà vue. Regarde bien les graduations, elles font toute la différence.
+
+\pauseaudio{Réponds pour les quatre courbes avant de passer à la correction.}
+
+\slide{c01:sol-courbes}{correction : quatre courbes sans légende}
+A, c'est la tanh : S centré en zéro, plafonds à moins un et plus un. Pas la sigmoïde, qui irait de zéro à un et vaudrait un demi en zéro.
+
+B, c'est la Leaky ReLU : à gauche une petite pente, en moins trois elle vaut moins zéro virgule trois. Une ReLU serait parfaitement plate. Couche cachée.
+
+C, c'est la dérivée de la sigmoïde. Le piège, c'est la graduation : le sommet est à un quart. S'il était à un, ce serait la dérivée de la tanh. Ce n'est pas une activation, c'est le facteur qui fait s'évanouir le gradient.
+
+D, c'est softplus : la ReLU au coin arrondi, qui vaut logarithme de deux, environ zéro virgule sept, en zéro. Pas ELU, qui descendrait sous zéro. Couche cachée.
+
+\slide{c01:vanishing}{le gradient qui s'évanouit, le péage du quart}
+Voici pourquoi la ReLU a remplacé la sigmoïde. En haut, la rétropropagation : delta i égale g prime de a i, fois la somme des w l i delta l. À chaque couche traversée en remontant, on multiplie par un g prime.
+
+Regarde les barres orange : à la sortie, un gradient de un. Une couche sigmoïde plus tôt : au mieux un quart. Puis un seizième, un soixante quatrième, un deux cent cinquante sixième. Sur dix couches, environ un millionième, si les poids ne compensent pas. Les premières couches n'apprennent presque plus : c'est le gradient qui s'évanouit, en anglais vanishing gradient. La tanh fait pareil quand elle sature.
+
+L'image : chaque couche sigmoïde est un péage qui ne laisse passer qu'un quart du gradient, au mieux. La ReLU active, c'est le péage gratuit. D'où le remède : les rectifieurs.
+
+\slide{c01:sortie}{quelle activation en sortie selon la tâche}
+Slide très rentable. Pour la sortie, demande-toi : à quelle question le réseau répond ?
+
+En bleu : Combien ? Régression. Sortie linéaire, et l'erreur quadratique.
+
+En orange : Oui ou non ? Classification binaire. Un neurone sigmoïde, qui donne la probabilité du oui, et l'entropie croisée binaire, en anglais binary cross entropy. C'est le TP2 sur les chiens et les chats.
+
+En vert : Lequel ? Plusieurs classes. K neurones et une softmax, avec l'entropie croisée, moins la somme des d k log y k.
+
+Et en couche cachée, quelle que soit la tâche : ReLU ou une cousine.
+
+Les trois questions : Combien, Oui ou non, Lequel. Linéaire, sigmoïde, softmax.
+
+\pauseaudio{Redis à voix haute les trois questions, avec l'activation de sortie et la perte de chacune.}
+
+\slide{c01:exo-sortie}{exercice : choisir la sortie}
+À toi. Pour chaque cas, donne l'activation de sortie, le nombre de neurones de sortie et la perte. Un : le prix d'un appartement en euros. Deux : chien ou chat, comme au TP2. Trois : un chiffre manuscrit de zéro à neuf, MNIST du TP1. Quatre : dans un LSTM, la porte d'oubli dit quelle fraction de la mémoire garder, entre rien et tout. Quelle activation ? Une seule réponse utilise softmax, et un cas n'a pas de perte.
+
+\pauseaudio{Réponds par écrit pour les quatre cas avant de passer à la correction.}
+
+\slide{c01:sol-sortie}{correction : choisir la sortie}
+Un, le prix : un Combien. Un neurone linéaire et l'erreur quadratique. Une sigmoïde écraserait le prix entre zéro et un.
+
+Deux, chien ou chat : un Oui ou non. Un neurone sigmoïde, la probabilité de chien, et la BCE. Deux neurones avec softmax marcheraient aussi, mais un seul suffit.
+
+Trois, le chiffre : un Lequel à dix classes. Dix neurones, une softmax, et l'entropie croisée avec une cible en one hot. C'est le seul cas avec softmax.
+
+Quatre, la porte d'oubli : une fraction entre zéro et un, donc une sigmoïde, le choix du cours pour toutes les portes du LSTM. Pas de perte, c'est une couche interne. Le vecteur candidat, lui, passe par une tanh.
+
+\slide{c01:exo-qcm}{exercice : QCM et vrai-faux pièges}
+Dernier exercice, plein de pièges. Question un : le maximum de la dérivée de la sigmoïde ? A, un. B, un demi. C, un quart. D, pas bornée. Question deux : quelle activation est bornée et centrée en zéro ? A, sigmoïde. B, ReLU. C, tanh. D, softplus.
+
+Puis quatre vrai ou faux, à justifier. Un : vingt couches sans activation sont plus expressives qu'une seule couche linéaire. Deux : la dérivée de la ReLU n'est jamais nulle, donc elle ne bloque jamais le gradient. Trois : les sorties d'une softmax sont entre zéro et un et somment à un. Quatre : la dérivée de softplus est la sigmoïde.
+
+\pauseaudio{Réponds aux six questions par écrit avant de passer à la correction.}
+
+\slide{c01:sol-qcm}{correction : QCM et vrai-faux pièges}
+Question un : C, un quart, atteint en zéro, où sigma vaut un demi. Le piège, c'est B : un demi est la valeur de la sigmoïde en zéro, pas de sa dérivée. Et A, un, c'est le maximum de la dérivée de la tanh.
+
+Question deux : C, la tanh. La sigmoïde est bornée mais centrée en un demi, ReLU et softplus ne sont pas bornées.
+
+Vrai ou faux un : faux, les couches linéaires s'effondrent en une seule. Les calques transparents.
+
+Deux : faux, la dérivée vaut zéro quand a est négatif. C'est pour ça qu'existent la Leaky ReLU et ELU.
+
+Trois : vrai, exponentielles positives divisées par leur somme.
+
+Quatre : vrai, la dérivée de logarithme de un plus exponentielle de a, c'est exponentielle de a sur un plus exponentielle de a, donc la sigmoïde.
+
+\slide{c01:fiche}{la fiche du chapitre en une slide}
+La fiche à photographier. Une ligne par fonction : image mentale, plage, dérivée, usage. L'interrupteur, dérivée nulle, pour le perceptron. Le fil direct, en sortie de régression. Le S de Sûr, dérivée au plus un quart, sortie binaire. Le S centré, dérivée au plus un. La crosse de hockey, dérivée zéro ou un, défaut en couche cachée. Ses cousines. Et les parts de gâteau.
+
+En bas, l'essentiel : en cachée, ReLU. En sortie : Combien, Oui ou non, Lequel. Sans non-linéarité, une seule couche. Et le péage du quart.
+
+Tu vois, ce chapitre tient sur une planche. Il est à toi maintenant.
+
+\pauseaudio{Récite les trois questions de sortie, puis dessine de tête la sigmoïde, la tanh et la ReLU avec leurs dérivées.}

@@ -494,7 +494,7 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
   if (sender.id === browser.runtime.id && String(sender.url).startsWith(browser.runtime.getURL('approve/'))) return onApproveWindow(msg);
   // Only our own popup may talk to the background page. Content scripts
   // answer requests but never send commands.
-  if (sender.id !== browser.runtime.id || !String(sender.url).startsWith(browser.runtime.getURL('popup/'))) return undefined;
+  if (sender.id !== browser.runtime.id || !['popup/', 'welcome/'].some((p) => String(sender.url).startsWith(browser.runtime.getURL(p)))) return undefined;
   switch (msg.cmd) {
     case 'getState': {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
@@ -546,6 +546,10 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
 
 // Content scripts can only add console messages, never send commands. Neither can
 // other extensions: there is no runtime.onMessageExternal listener.
+
+browser.runtime.onInstalled.addListener(({ reason, temporary }) => {
+  if (reason === 'install' && !temporary) browser.tabs.create({ url: '/welcome/welcome.html' });
+});
 
 (async () => {
   const stored = await browser.storage.local.get(['enabled', 'allTabs', 'realInput', 'bitwarden', 'blocked']);

@@ -1,0 +1,35 @@
+% ===================== Shared preamble of the SCRIPT (narration) =====================
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\input{lang}
+\usepackage{lmodern}
+\usepackage[sfdefault]{FiraSans}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\hyphenpenalty=10000 \exhyphenpenalty=10000 % no word is cut: the voice would read halves
+
+\usepackage{xr}
+\externaldocument{slides}     % slide numbers come from slides.aux
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.8em}
+\pagestyle{empty}             % no page number: the voice would read it
+\AtBeginDocument{\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000}
+\linespread{1.25}
+\definecolor{bleu}{HTML}{1F4E79}
+\definecolor{rouge}{HTML}{B3261E}
+
+% \slide{label}{title as spoken}
+\newcommand{\slide}[2]{%
+  \par\bigskip
+  {\color{bleu}\large\bfseries Slide \pageref{#1}.}\par
+  \saygoto{} \pageref{#1}: #2.\par}
+
+% \pauseaudio{what to do during the pause}
+\newcommand{\pauseaudio}[1]{%
+  \par\medskip
+  {\color{rouge}\bfseries \saypause}
+  #1
+  \sayresume\par\medskip}
+
+% \chapitre{Title}: start of a chapter
+\newcommand{\chapitre}[1]{\clearpage{\color{bleu}\Large\bfseries #1.}\par}

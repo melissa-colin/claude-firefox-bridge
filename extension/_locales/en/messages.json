@@ -162,7 +162,7 @@
   "message": "Not connected to the local program. Click the toolbar button to see why."
  },
  "err_claudeNotFound": {
-  "message": "Claude Code was not found on this computer. Install it, then run node host/install.js again."
+  "message": "Claude Code was not found on this computer. Install it, then run \"node host/install.js\" again in the Sidepaw folder."
  },
  "err_busy": {
   "message": "Claude is already answering."
@@ -183,7 +183,7 @@
   "message": "Switched off"
  },
  "installHint": {
-  "message": "Run \"node host/install.js\" in the project folder."
+  "message": "Click Help below to see how to install it."
  },
  "tabCount": {
   "message": "Tabs Claude can use: $N$",
@@ -386,9 +386,6 @@
  "loading": {
   "message": "Loading…"
  },
- "noCourses": {
-  "message": "No course yet. Make one with /teacher in Claude Code."
- },
  "noCourseFolder": {
   "message": "The course folder cannot be read: $PATH$",
   "placeholders": {
@@ -547,5 +544,74 @@
  },
  "readFromHere": {
   "message": "Read from here"
+ },
+ "makeCourse": {
+  "message": "Make a course"
+ },
+ "makeCourse1": {
+  "message": "Open Claude Code in a terminal and type /teacher, then the subject: for example \"/teacher photosynthesis, for a biology exam\"."
+ },
+ "makeCourse2": {
+  "message": "Answer its questions. It writes the slides and the narration, and the course appears here."
+ },
+ "makeCourse3": {
+  "message": "Sign in once on elevenreader.io: it gives the voice. Then choose your course and press play."
+ },
+ "wTitle": {
+  "message": "Welcome to Sidepaw"
+ },
+ "wLead": {
+  "message": "Claude next to your pages: it reads them, clicks and fills in forms for you, and teaches you courses out loud."
+ },
+ "wStep1": {
+  "message": "1. Connect Sidepaw to Claude Code"
+ },
+ "wReady": {
+  "message": "Everything is connected."
+ },
+ "wWaiting": {
+  "message": "Not connected yet. You need Claude Code and Node.js 20 or later. Copy these lines into a terminal, then restart Firefox:"
+ },
+ "wCopy": {
+  "message": "Copy"
+ },
+ "wCopied": {
+  "message": "Copied"
+ },
+ "wCheck": {
+  "message": "Check again"
+ },
+ "wStep2": {
+  "message": "2. Ask about a page"
+ },
+ "wStep2Text": {
+  "message": "Open any page and press Alt+Shift+K, or click the Sidepaw button. Try \"Summarize this page\". Before it acts on a new site, Sidepaw asks you."
+ },
+ "wStep3": {
+  "message": "3. Follow a course"
+ },
+ "wStep3Text": {
+  "message": "Type /teacher in Claude Code to make a course on any subject. Sidepaw plays it: the slides follow the voice, it stops at questions and corrects your answers."
+ },
+ "wOpenCourses": {
+  "message": "Open Courses"
+ },
+ "wSafe": {
+  "message": "Good to know"
+ },
+ "wSafe1": {
+  "message": "Sidepaw only sees the tabs it opened and the ones you share. Banks, health and password managers are blocked by default."
+ },
+ "wSafe2": {
+  "message": "Your files and terminal are off. If you choose a folder in the chat, Sidepaw asks before each command and each change. Read them before you accept."
+ },
+ "wSafe3": {
+  "message": "What Claude reads is sent to Anthropic, under your own Claude account."
+ },
+ "wSafe4": {
+  "message": "Sidepaw is an independent project, not made by Anthropic, Mozilla or ElevenLabs."
+ },
+ "wMore": {
+  "message": "Full guide"
  }
 }

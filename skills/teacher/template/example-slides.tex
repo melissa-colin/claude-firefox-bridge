@@ -1,0 +1,448 @@
+% Example chapter, in French: imitate its style and density, not its content or its language.
+\section{Les fonctions d'activation}
+
+% Styles locaux au chapitre (préfixe e01)
+\pgfplotsset{
+  e01curve/.style={width=6.3cm,height=4.5cm,axis lines=middle,
+    ticklabel style={font=\scriptsize},label style={font=\scriptsize},
+    legend style={font=\scriptsize,draw=none,fill=white,fill opacity=0.85,text opacity=1},
+    legend cell align=left},
+  e01mini/.style={width=3.55cm,height=2.75cm,axis lines=middle,
+    xtick=\empty,ytick=\empty,
+    title style={font=\scriptsize\bfseries,yshift=-5pt}},
+}
+\tikzset{
+  e01f/.style={very thick,bleu},
+  e01d/.style={orange,thick,densely dashed},
+  e01open/.style={circle,draw=bleu,fill=white,inner sep=1.3pt,thick},
+  e01closed/.style={circle,fill=bleu,inner sep=1.5pt},
+}
+
+% Miniature de la galerie : #1 titre, #2 ymin, #3 ymax, #4 tracés
+\newcommand{\eunmini}[4]{%
+  \begin{tikzpicture}\begin{axis}[e01mini,title={#1},xmin=-3,xmax=3,ymin=#2,ymax=#3]#4\end{axis}\end{tikzpicture}}
+
+\begin{frame}\label{c01:titre}
+  \sectionpage
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Le point de départ : sans activation, tout s'effondre}\label{c01:nonlin}
+  \beyond
+  \begin{columns}[c]
+    \begin{column}{0.40\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[e01curve,width=5.4cm,height=4.4cm,xmin=-2.5,xmax=2.5,ymin=-2.5,ymax=2.5,
+            xtick={-2,2},ytick={-2,2},title={\small identité $g(a)=a$, le \textbf{fil direct}}]
+          \addplot[e01f,domain=-2.4:2.4] {x};
+          \addplot[e01d,domain=-2.4:2.4] {1};
+          \node[font=\scriptsize,bleu,anchor=west] at (axis cs:-2.4,2.0) {$g(a)=a$};
+          \node[font=\scriptsize,orange,anchor=north] at (axis cs:-1.5,0.9) {$g'=1$};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \small Neurone : $a = \sum_j w_j x_j + b$, \quad $h = g(a)$.\\
+      Deux couches \textbf{sans} activation :
+      \[ \mW_2(\mW_1\vx+\vb_1)+\vb_2 = \underbrace{\mW_2\mW_1}_{\mW'}\vx + \underbrace{\mW_2\vb_1+\vb_2}_{\vb'} \]
+      $\Rightarrow$ \textbf{une seule} couche linéaire, même avec 100 couches.\\[3pt]
+      \textbf{Usage :} sortie d'une \textbf{régression}. \textbf{Défaut :} inutile en couche cachée (pas de XOR).
+    \end{column}
+  \end{columns}
+  \vspace{-6pt}
+  \begin{mnemobox}[Les calques transparents]
+    \small 100 calques transparents empilés = toujours \textbf{un seul} calque. Sans $g$ non linéaire, la profondeur est une illusion.
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Heaviside et signe : l'interrupteur}\label{c01:seuil}
+  \mnemomark
+  \begin{columns}[c]
+    \begin{column}{0.44\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[e01curve,height=4.6cm,xmin=-3,xmax=3,ymin=-1.6,ymax=1.7,xtick={-2,2},ytick={-1,1}]
+          \addplot[very thick,orange] coordinates {(-3,0) (0,0)};
+          \addplot[very thick,orange] coordinates {(0,1.08) (3,1.08)};
+          \addplot[e01f] coordinates {(0,1) (3,1)};
+          \addplot[e01f] coordinates {(-3,-1) (0,-1)};
+          \node[font=\scriptsize,orange,anchor=south] at (axis cs:1.6,1.12) {Heaviside};
+          \node[font=\scriptsize,orange,anchor=south] at (axis cs:-1.6,0.02) {0};
+          \node[font=\scriptsize,bleu,anchor=north] at (axis cs:-1.6,-1.05) {signe};
+          \node[e01open] at (axis cs:0,-1) {};
+          \node[e01closed] at (axis cs:0,1) {};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \small
+      Heaviside \EN{step} : $g(a)=0$ si $a<0$, \ $1$ sinon.\\
+      Signe : $g(a)=-1$ si $a<0$, \ $+1$ sinon.\\[5pt]
+      \textbf{Dérivée :} $0$ partout (non définie en $0$).\\
+      \textbf{Usage :} le \textbf{perceptron} de Rosenblatt.\\
+      \textbf{Défaut :} discontinue, gradient nul $\Rightarrow$ \textbf{inutilisable} en couche cachée avec la descente de gradient.
+    \end{column}
+  \end{columns}
+  \begin{mnemobox}[L'interrupteur / la marche d'escalier]
+    \small Éteint ou allumé, rien entre les deux. Un interrupteur ne dit pas \emph{de combien} tourner le bouton : dérivée nulle, \textbf{aucune information} pour le gradient.
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Sigmoïde : le « S » qui donne une probabilité}\label{c01:sigmoide}
+  \mnemomark
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[e01curve,xmin=-6,xmax=6,ymin=-0.08,ymax=1.2,xtick={-4,4},ytick={0.25,0.5,1},
+            yticklabels={$\frac14$,$\frac12$,$1$},legend pos=north west]
+          \addplot[gris,thin,dotted,domain=-6:6,forget plot] {1};
+          \addplot[e01f,domain=-6:6,samples=100] {1/(1+exp(-x))}; \addlegendentry{$\sigma(a)$}
+          \addplot[e01d,domain=-6:6,samples=100] {exp(-x)/(1+exp(-x))^2}; \addlegendentry{$\sigma'(a)$}
+          \node[e01closed] at (axis cs:0,0.5) {};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \small
+      $\sigma(a) = \dfrac{1}{1+e^{-a}} \in\ ]0,1[$, \quad $\sigma(0)=\tfrac12$\\[5pt]
+      $\sigma'(a) = \sigma(a)\,\bigl(1-\sigma(a)\bigr)$, \ \textbf{max} $=\tfrac12\cdot\tfrac12=\tfrac14$ en $0$\\[5pt]
+      \textbf{Usage :} \textbf{sortie binaire} (proba d'une classe) ; portes des LSTM.\\
+      \textbf{Défaut :} \textbf{sature} aux deux bouts ($\sigma'\approx 0$), sortie non centrée, $\sigma'\le\frac14$ $\Rightarrow$ gradient qui s'évanouit.
+    \end{column}
+  \end{columns}
+  \medskip
+  \begin{mnemobox}[S comme Sûr : le variateur de lumière]
+    \small Un « S » couché : à plat à $0$, monte, plafonne à $1$. C'est l'interrupteur Heaviside \textbf{adouci} en variateur. \textbf{S comme Sûr} : de « sûr que non » (0\,\%) à « sûr que oui » (100\,\%). Sa dérivée : une \textbf{cloche d'un quart}.
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{tanh : la sigmoïde centrée et étirée}\label{c01:tanh}
+  \mnemomark
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[e01curve,xmin=-4,xmax=4,ymin=-1.25,ymax=1.35,xtick={-3,3},ytick={-1,1},
+            legend pos=north west]
+          \addplot[gris,thin,dotted,domain=-4:4,forget plot] {1};
+          \addplot[gris,thin,dotted,domain=-4:4,forget plot] {-1};
+          \addplot[e01f,domain=-4:4,samples=100] {tanh(x)}; \addlegendentry{$\tanh a$}
+          \addplot[e01d,domain=-4:4,samples=100] {1-tanh(x)^2}; \addlegendentry{$\tanh' a$}
+          \addplot[gris!70,thin,domain=-4:4,samples=60] {1/(1+exp(-x))}; \addlegendentry{$\sigma$ (rappel)}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \small
+      $\tanh a = \dfrac{e^{a}-e^{-a}}{e^{a}+e^{-a}} \in\ ]-1,1[$, \quad $\tanh 0 = 0$\\[5pt]
+      $\tanh' a = 1-\tanh^2 a$, \ \textbf{max} $=1$ en $0$\\[5pt]
+      Lien : $\tanh(a/2) = 2\sigma(a)-1$\\
+      \textbf{Usage :} couches cachées « classiques », RNN et LSTM.\\
+      \textbf{Défaut :} \textbf{sature} aussi ($\tanh'\approx0$ loin de $0$).
+    \end{column}
+  \end{columns}
+  \medskip
+  \begin{mnemobox}[T comme Tout est centré]
+    \small Même « S », mais \textbf{étiré} de $-1$ à $1$ et \textbf{centré} en $0$ : c'est le signe adouci. Les couples à retenir : \textbf{Heaviside $\to$ sigmoïde}, \textbf{signe $\to$ tanh}. Sa cloche dérivée monte à \textbf{1}, quatre fois plus haut que celle de $\sigma$.
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{ReLU : la crosse de hockey}\label{c01:relu}
+  \mnemomark
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[e01curve,xmin=-3,xmax=3,ymin=-0.5,ymax=3,xtick={-2,2},ytick={1,2},
+            legend pos=north west]
+          \addplot[e01f,domain=-3:3,samples=61] {max(x,0)}; \addlegendentry{ReLU}
+          \addplot[e01d] coordinates {(-3,0.04) (0,0.04)}; \addlegendentry{ReLU$'$ : 0 ou 1}
+          \addplot[e01d,forget plot] coordinates {(0,1) (3,1)};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \small
+      $\operatorname{ReLU}(a)=\max(a,0) \in [0,+\infty[$\\[4pt]
+      \EN{Rectified Linear Unit}\\[4pt]
+      $\operatorname{ReLU}'(a) = 0$ si $a<0$, \ $1$ si $a>0$\\[5pt]
+      \textbf{Usage :} \textbf{couches cachées}, choix par défaut (MLP, CNN). Rapide, et $g'=1$ $\Rightarrow$ \textbf{pas} de gradient qui s'évanouit.\\
+      \textbf{Défaut :} si $a<0$, gradient \textbf{nul} : le neurone peut « mourir ». Non bornée.
+    \end{column}
+  \end{columns}
+  \medskip
+  \begin{mnemobox}[La crosse de hockey / la rampe de skate]
+    \small Plat au sol, puis une rampe droite à 45° : \textbf{rien en dessous de zéro, tout passe au-dessus}. Sa dérivée est une \textbf{porte} : fermée (0) ou grande ouverte (1).
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Les cousines de ReLU : Leaky ReLU, ELU, softplus}\label{c01:variantes}
+  \mnemomark
+  \begin{columns}[c]
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[e01curve,width=5.8cm,height=4.8cm,xmin=-4,xmax=3,ymin=-1.3,ymax=3,
+            xtick={-3,2},ytick={-1,1,2},legend pos=north west]
+          \addplot[gris!60,thick,domain=-4:3,samples=71] {max(x,0)}; \addlegendentry{ReLU}
+          \addplot[vert,very thick,domain=-4:3,samples=71] {max(x,0.1*x)}; \addlegendentry{Leaky ReLU}
+          \addplot[violet,very thick,domain=-4:3,samples=81] {ifthenelse(x>0,x,exp(x)-1)}; \addlegendentry{ELU ($\alpha=1$)}
+          \addplot[orange,very thick,domain=-4:3,samples=81] {ln(1+exp(x))}; \addlegendentry{softplus}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \small
+      \textbf{\color{vert}Leaky ReLU} : $\max(a,\,0{,}1\,a)$, \ $g'\in\{0{,}1;\,1\}$\\
+      {\color{gris}\faLightbulb} la rampe \textbf{qui fuit} : un filet passe sous zéro, jamais de gradient nul.\\[5pt]
+      \textbf{\color{violet}ELU} : $a$ si $a\ge0$, \ $\alpha(e^{a}-1)$ sinon\\
+      {\color{gris}\faLightbulb} le toboggan qui \textbf{plonge en douceur} et se pose sur le plancher $-\alpha$.\\[5pt]
+      \textbf{\color{orange}Softplus} : $\log(1+e^{a})$, \ $g'(a)=\sigma(a)$\\
+      {\color{gris}\faLightbulb} la ReLU \textbf{poncée} : le coin est arrondi.\\[6pt]
+      \textbf{Usage :} couches cachées, comme ReLU. On les range dans les \textbf{rectifieurs} contre le gradient qui s'évanouit : $g'$ pas proche de $0$.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Softmax : des scores aux parts de gâteau}\label{c01:softmax}
+  \tpmark
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.75]
+        % barres des scores
+        \foreach \v/\c/\i in {2/bleu/0,1/orange/1,0.1/vert/2}{
+          \fill[\c!70] (0.6*\i,0) rectangle ++(0.45,0.9*\v);
+        }
+        \node[font=\scriptsize] at (0.225,1.98) {2};
+        \node[font=\scriptsize] at (0.825,1.08) {1};
+        \node[font=\scriptsize] at (1.425,0.32) {0,1};
+        \draw[gris] (-0.1,0) -- (1.6,0);
+        \node[font=\scriptsize,align=center] at (0.75,-0.4) {scores $a_k$\\(logits)};
+        \draw[arr,gris] (1.9,0.9) -- node[above,font=\scriptsize]{softmax} (3.0,0.9);
+        % camembert
+        \begin{scope}[shift={(4.3,0.9)}]
+          \fill[bleu!70] (0,0) -- (90:1.2) arc[start angle=90,end angle=-147.6,radius=1.2] -- cycle;
+          \fill[orange!70] (0,0) -- (-147.6:1.2) arc[start angle=-147.6,end angle=-234.8,radius=1.2] -- cycle;
+          \fill[vert!70] (0,0) -- (125.2:1.2) arc[start angle=125.2,end angle=90,radius=1.2] -- cycle;
+          \node[font=\scriptsize\bfseries,white] at (-20:0.62) {0,66};
+          \node[font=\scriptsize\bfseries] at (170:0.75) {0,24};
+          \node[font=\scriptsize] at (108:1.48) {0,10};
+        \end{scope}
+        \node[font=\scriptsize] at (4.3,-0.62) {somme $=1$};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \small
+      \[ y_k = \softmax(\va)_k = \frac{e^{a_k}}{\sum_{m=1}^{K} e^{a_m}} \]
+      \textbullet~ chaque $y_k\in\ ]0,1[$ \quad \textbullet~ $\sum_k y_k = 1$\\
+      \textbullet~ le plus grand score garde la plus grosse part\\[2pt]
+      \textbf{Usage :} \textbf{sortie multiclasse} ($K$ classes), avec l'entropie croisée ; aussi dans l'attention des Transformers.\\
+      \textbf{Défaut :} $e^{a}$ déborde : on soustrait $\max_m a_m$.
+    \end{column}
+  \end{columns}
+  \vspace{-4pt}
+  \begin{mnemobox}[Le podium / le partage du gâteau]
+    \small \textbf{Soft-max = un max adouci} : le gagnant prend la plus grosse part, mais personne n'a zéro, et le gâteau entier fait \textbf{1}.
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{La galerie : la planche à photographier}\label{c01:galerie}
+  \mnemomark
+  \centering
+  \setlength{\tabcolsep}{1pt}
+  \begin{tabular}{ccccc}
+    \eunmini{Heaviside}{-1.3}{1.3}{\addplot[e01f] coordinates {(-3,0) (0,0)};\addplot[e01f] coordinates {(0,1) (3,1)};}
+    & \eunmini{signe}{-1.3}{1.3}{\addplot[e01f] coordinates {(-3,-1) (0,-1)};\addplot[e01f] coordinates {(0,1) (3,1)};}
+    & \eunmini{identité}{-1.3}{1.3}{\addplot[e01f,domain=-1.3:1.3] {x};}
+    & \eunmini{sigmoïde}{-1.3}{1.3}{\addplot[e01f,domain=-3:3,samples=50] {1/(1+exp(-2*x))};}
+    & \eunmini{tanh}{-1.3}{1.3}{\addplot[e01f,domain=-3:3,samples=50] {tanh(1.5*x)};}\\[-2pt]
+    {\scriptsize interrupteur} & {\scriptsize $\pm$ interrupteur} & {\scriptsize fil direct} & {\scriptsize S, sûr 0--1} & {\scriptsize S centré $\pm1$}\\[2pt]
+    \eunmini{ReLU}{-1.3}{2.6}{\addplot[e01f,domain=-3:3,samples=31] {max(x,0)};}
+    & \eunmini{Leaky ReLU}{-1.3}{2.6}{\addplot[e01f,domain=-3:3,samples=31] {max(x,0.25*x)};}
+    & \eunmini{ELU}{-1.3}{2.6}{\addplot[e01f,domain=-3:3,samples=60] {ifthenelse(x>0,x,exp(x)-1)};}
+    & \eunmini{softplus}{-1.3}{2.6}{\addplot[e01f,domain=-3:3,samples=60] {ln(1+exp(x))};}
+    & \begin{tikzpicture}
+        \node[font=\scriptsize\bfseries] at (0.9,1.75) {softmax};
+        \fill[bleu!70] (0.9,0.85) -- ++(90:0.65) arc[start angle=90,end angle=-147.6,radius=0.65] -- cycle;
+        \fill[orange!70] (0.9,0.85) -- ++(-147.6:0.65) arc[start angle=-147.6,end angle=-234.8,radius=0.65] -- cycle;
+        \fill[vert!70] (0.9,0.85) -- ++(125.2:0.65) arc[start angle=125.2,end angle=90,radius=0.65] -- cycle;
+      \end{tikzpicture}\\[-2pt]
+    {\scriptsize crosse de hockey} & {\scriptsize rampe qui fuit} & {\scriptsize toboggan doux} & {\scriptsize ReLU poncée} & {\scriptsize parts de gâteau}
+  \end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Exercice : quatre courbes sans légende}\label{c01:exo-courbes}
+  \exomark
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[e01curve,name=A,width=4.2cm,height=3.4cm,title={\bfseries A},xmin=-4,xmax=4,ymin=-1.3,ymax=1.3,xtick={-2,2},ytick={-1,1}]
+      \addplot[e01f,domain=-4:4,samples=60] {tanh(x)};
+    \end{axis}
+    \begin{axis}[e01curve,at={(A.east)},anchor=west,xshift=0.25cm,name=B,width=4.2cm,height=3.4cm,title={\bfseries B},xmin=-4,xmax=3,ymin=-0.6,ymax=3,xtick={-3,2},ytick={1,2}]
+      \addplot[e01f,domain=-4:3,samples=71] {max(x,0.1*x)};
+    \end{axis}
+    \begin{axis}[e01curve,at={(B.east)},anchor=west,xshift=0.25cm,name=C,width=4.2cm,height=3.4cm,title={\bfseries C},xmin=-6,xmax=6,ymin=-0.05,ymax=0.4,xtick={-4,4},ytick={0.25},yticklabels={$\frac14$}]
+      \addplot[e01f,domain=-6:6,samples=80] {exp(-x)/(1+exp(-x))^2};
+    \end{axis}
+    \begin{axis}[e01curve,at={(C.east)},anchor=west,xshift=0.25cm,width=4.2cm,height=3.4cm,title={\bfseries D},xmin=-4,xmax=3,ymin=-0.6,ymax=3,xtick={-3,2},ytick={1,2}]
+      \addplot[e01f,domain=-4:3,samples=71] {ln(1+exp(x))};
+    \end{axis}
+  \end{tikzpicture}
+  \begin{exobox}[À faire de tête]
+    \small Pour chaque courbe : \textbf{1.} quelle fonction ? \ \textbf{2.} sa plage de sortie ? \ \textbf{3.} couche cachée, couche de sortie, ou autre chose ?\\
+    Indice pour C : ce n'est pas une activation, c'est la \textbf{dérivée} d'une activation de la slide précédente.
+  \end{exobox}
+\end{frame}
+
+\begin{frame}{Correction : quatre courbes sans légende}\label{c01:sol-courbes}
+  \solmark
+  \begin{solbox}
+    \small
+    \textbf{A = tanh.} S centré en $0$, plafonds $-1$ et $1$ : plage $]-1,1[$. Couches cachées classiques, RNN/LSTM. \emph{Pas} la sigmoïde : elle irait de $0$ à $1$ et vaudrait $\tfrac12$ en $0$.\\[4pt]
+    \textbf{B = Leaky ReLU.} Rampe à droite, petite pente ($0{,}1$) à gauche : à $a=-3$ elle vaut $-0{,}3$. Plage $\R$ entière. Couche cachée. \emph{Pas} ReLU : ReLU serait exactement plate à gauche.\\[4pt]
+    \textbf{C = $\sigma'$, la dérivée de la sigmoïde.} Cloche de hauteur max $\tfrac14$ en $0$, plage $]0,\tfrac14]$. Ce n'est pas une activation : c'est le facteur qui fait s'évanouir le gradient. \emph{Pas} $\tanh'$ : sa cloche monterait à $1$.\\[4pt]
+    \textbf{D = softplus.} ReLU au coin arrondi, jamais nulle, $\log 2\approx0{,}69$ en $0$. Plage $]0,+\infty[$. Couche cachée. \emph{Pas} ELU : ELU descendrait sous zéro jusqu'à $-\alpha$.
+  \end{solbox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Le gradient qui s'évanouit : le péage du quart}\label{c01:vanishing}
+  \mnemomark
+  \small Rétropropagation (cours) : \ $\delta_i = g'(a_i)\times\sum_l w_{l,i}\,\delta_l$ \quad $\Rightarrow$ \textbf{un facteur $g'$ par couche traversée}.\\[4pt]
+  \centering
+  \begin{tikzpicture}
+    \foreach \k/\h/\t in {0/1.6/{1},1/0.4/{$\frac14$},2/0.1/{$\frac1{16}$},3/0.025/{$\frac1{64}$},4/0.00625/{$\frac1{256}$}}{
+      \fill[orange!75] (\k*1.9,0) rectangle ++(0.6,\h);
+      \node[font=\scriptsize,above] at (\k*1.9+0.3,\h) {\t};
+    }
+    \foreach \k in {0,1,2,3}{
+      \draw[arr,rouge] (\k*1.9+1.75,1.1) -- node[above,font=\scriptsize]{$\times\frac14$} (\k*1.9+0.85,1.1);
+    }
+    \node[font=\scriptsize] at (0.3,-0.25) {sortie};
+    \node[font=\scriptsize] at (7.9,-0.25) {4 couches plus tôt};
+    \node[font=\scriptsize,anchor=west,align=left] at (9.0,1.0) {\color{rouge}$\sigma$ : $\times\le\frac14$ par couche\\[2pt]\color{vert}ReLU active : $\times 1$};
+  \end{tikzpicture}\\[3pt]
+  \raggedright
+  Sigmoïde : sur 10 couches, $\left(\frac14\right)^{10}\approx 10^{-6}$ (à poids fixés) : les premières couches n'apprennent presque plus \EN{vanishing gradient}. tanh pareil dès qu'elle sature.
+  \begin{mnemobox}[Le péage du quart]
+    \small Chaque couche sigmoïde est un \textbf{péage} qui ne laisse passer \textbf{qu'un quart} du gradient, au mieux. ReLU active : \textbf{péage gratuit} ($\times1$). D'où le remède du cours : les \textbf{rectifieurs}.
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Quelle activation en SORTIE selon la tâche ?}\label{c01:sortie}
+  \mnemomark
+  \centering\small
+  \renewcommand{\arraystretch}{1.4}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Question} & \textbf{Sortie} & \textbf{Plage} & \textbf{Perte associée}\\
+    \midrule
+    \textcolor{bleu}{\bfseries Combien ?} (régression) & linéaire (identité) & $\R$ & MSE $\tfrac12\sum_k(y_k-d_k)^2$\\
+    \textcolor{orange}{\bfseries Oui ou non ?} (binaire) & sigmoïde, 1 neurone & $]0,1[$ & BCE $-\bigl[d\log y+(1-d)\log(1-y)\bigr]$\\
+    \textcolor{vert}{\bfseries Lequel ?} (multiclasse) & softmax, $K$ neurones & $\sum_k y_k=1$ & entropie croisée $-\sum_k d_k\log y_k$\\
+    \bottomrule
+  \end{tabular}}\\[5pt]
+  \raggedright
+  Chien ou chat : \texttt{Dense(1, sigmoid)} + \texttt{binary\_crossentropy}. \quad \textbf{Couches cachées :} ReLU (ou une cousine), quelle que soit la tâche.
+  \begin{mnemobox}[{{Les trois questions : Combien ? Oui ou non ? Lequel ?}}]
+    \small \textbf{Combien} : un nombre libre, on ne le tord pas (linéaire). \textbf{Oui ou non} : une probabilité, le « S » de Sûr. \textbf{Lequel} : on partage le gâteau entre les classes (softmax).
+  \end{mnemobox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Exercice : choisir la sortie}\label{c01:exo-sortie}
+  \exomark
+  \begin{exobox}[{{Pour chaque cas : activation de sortie, nombre de neurones de sortie, perte}}]
+    \begin{enumerate}
+      \item Prédire le \textbf{prix} d'un appartement en euros.
+      \item Dire si une photo montre un \textbf{chien ou un chat}.
+      \item Reconnaître un \textbf{chiffre manuscrit} de 0 à 9 (MNIST).
+      \item Dans un LSTM, la \textbf{porte d'oubli} doit dire quelle \emph{fraction} de la mémoire garder, entre « rien » et « tout ». Quelle activation ? (pas de perte ici)
+    \end{enumerate}
+  \end{exobox}
+  \begin{warnbox}[Piège à éviter]
+    \small Une seule de ces quatre réponses utilise softmax. Et il y a un cas où la perte n'existe pas.
+  \end{warnbox}
+\end{frame}
+
+\begin{frame}{Correction : choisir la sortie}\label{c01:sol-sortie}
+  \solmark
+  \begin{solbox}
+    \small
+    \textbf{1. Combien ?} \ \textbf{1 neurone linéaire}, erreur quadratique. Une sigmoïde écraserait le prix dans $]0,1[$.\\[4pt]
+    \textbf{2. Oui ou non ?} \ \textbf{1 neurone sigmoïde} : $y = P(\text{chien})$, et $1-y = P(\text{chat})$. Perte : \textbf{BCE}. (2 neurones softmax + entropie croisée marcherait aussi, mais 1 sigmoïde suffit.)\\[4pt]
+    \textbf{3. Lequel ?} \ \textbf{10 neurones softmax}, entropie croisée $-\sum_k d_k\log y_k$ ($d$ en \emph{one-hot}). Les 10 probabilités somment à 1. Le TP1 utilisait d'abord des sigmoïdes + erreur quadratique : moins adapté.\\[4pt]
+    \textbf{4. Une fraction entre 0 et 1 :} \textbf{sigmoïde}, c'est le choix du cours pour les portes du LSTM (oubli, entrée, sortie). Le vecteur candidat, lui, passe par tanh (valeurs dans $]-1,1[$).
+  \end{solbox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Exercice : QCM et vrai-faux pièges}\label{c01:exo-qcm}
+  \exomark
+  \begin{exobox}[{{QCM : une seule bonne réponse}}]
+    \small
+    \textbf{Q1.} Valeur maximale de $\sigma'(a)$ ? \quad A. $1$ \quad B. $\tfrac12$ \quad C. $\tfrac14$ \quad D. elle n'est pas bornée\\[3pt]
+    \textbf{Q2.} Activation \textbf{bornée} et \textbf{centrée} en $0$ ? \quad A. sigmoïde \quad B. ReLU \quad C. tanh \quad D. softplus
+  \end{exobox}
+  \begin{exobox}[{{Vrai ou faux ? Justifie en une phrase}}]
+    \small
+    \textbf{V1.} Un réseau de 20 couches \textbf{sans} activation est plus expressif qu'une seule couche linéaire.\\[3pt]
+    \textbf{V2.} La dérivée de ReLU n'est jamais nulle, donc ReLU ne bloque jamais le gradient.\\[3pt]
+    \textbf{V3.} Les sorties d'une softmax sont dans $]0,1[$ et leur somme vaut $1$.\\[3pt]
+    \textbf{V4.} La dérivée de softplus est la sigmoïde.
+  \end{exobox}
+\end{frame}
+
+\begin{frame}{Correction : QCM et vrai-faux pièges}\label{c01:sol-qcm}
+  \solmark
+  \begin{solbox}
+    \small
+    \textbf{Q1 : C.} $\sigma'=\sigma(1-\sigma)$, max en $a=0$ où $\sigma=\tfrac12$ : $\tfrac12\cdot\tfrac12=\tfrac14$. B ($\tfrac12$) est la valeur de $\sigma(0)$, pas de $\sigma'(0)$ ; A ($1$) est le max de $\tanh'$ ; D est faux, la cloche est bornée.\\[2pt]
+    \textbf{Q2 : C.} tanh $\in\ ]-1,1[$ et $\tanh 0=0$. Sigmoïde : bornée mais centrée en $\tfrac12$ ; ReLU et softplus : ni bornées, ni centrées.\\[3pt]
+    \textbf{V1 : faux.} Linéaire $\circ$ linéaire $=$ linéaire : les 20 couches se réduisent à $\mW'\vx+\vb'$ (les calques transparents). Pas de XOR possible.\\[3pt]
+    \textbf{V2 : faux.} $\operatorname{ReLU}'(a)=0$ pour $a<0$ : le neurone ne reçoit alors aucun gradient. C'est la raison d'être de Leaky ReLU ($g'=0{,}1$) et d'ELU.\\[3pt]
+    \textbf{V3 : vrai.} Chaque $e^{a_k}>0$, et on divise par la somme : parts de gâteau.\\[3pt]
+    \textbf{V4 : vrai.} $\frac{d}{da}\log(1+e^{a}) = \frac{e^{a}}{1+e^{a}} = \frac{1}{1+e^{-a}} = \sigma(a)$.
+  \end{solbox}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{La fiche du chapitre en une slide}\label{c01:fiche}
+  \recapmark
+  \centering\footnotesize
+  \renewcommand{\arraystretch}{1.0}
+  \setlength{\tabcolsep}{4pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lllll@{}}
+    \toprule
+    \textbf{Fonction} & \textbf{Image mentale} & \textbf{Plage} & \textbf{Dérivée (max)} & \textbf{Usage typique}\\
+    \midrule
+    Heaviside / signe & interrupteur & $\{0,1\}$ / $\{-1,1\}$ & $0$ partout & perceptron \\
+    Identité & fil direct & $\R$ & $1$ & sortie régression \\
+    Sigmoïde $\sigma$ & S couché, « Sûr » & $]0,1[$ & $\sigma(1-\sigma)\le\frac14$ & sortie binaire, portes LSTM \\
+    tanh & S centré, « Tout centré » & $]-1,1[$ & $1-\tanh^2\le 1$ & cachées classiques, RNN \\
+    ReLU & crosse de hockey & $[0,+\infty[$ & $0$ ou $1$ & cachées (défaut) \\
+    Leaky ReLU & rampe qui fuit & $\R$ & $0{,}1$ ou $1$ & cachées \\
+    ELU / softplus & toboggan / ReLU poncée & $]-\alpha,\infty[$ / $]0,\infty[$ & $\alpha e^{a}$ ou $1$ / $\sigma(a)$ & cachées \\
+    Softmax & parts de gâteau & $]0,1[$, $\sum=1$ & --- & sortie multiclasse \\
+    \bottomrule
+  \end{tabular}}
+  \raggedright
+  \begin{retenir}
+    \small \textbf{Cachées :} ReLU. \textbf{Sortie :} Combien ? linéaire + MSE ; Oui/non ? sigmoïde + BCE ; Lequel ? softmax + CE.\\
+    Pas de $g$ non linéaire = une seule couche. Péage du quart $\sigma'\le\frac14$ $\Rightarrow$ rectifieurs.
+  \end{retenir}
+\end{frame}

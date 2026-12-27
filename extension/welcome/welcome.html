@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Sidepaw</title>
+  <link rel="icon" href="../icons/icon.svg">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon.svg" alt="" width="72" height="72">
+    <h1 data-i18n="wTitle"></h1>
+    <p data-i18n="wLead"></p>
+  </header>
+  <section>
+    <h2 data-i18n="wStep1"></h2>
+    <p id="ready" class="ok" role="status" hidden data-i18n="wReady"></p>
+    <div id="waiting" hidden>
+      <p data-i18n="wWaiting"></p>
+      <pre id="commands">git clone https://github.com/melissa-colin/claude-firefox-bridge.git ~/sidepaw
+cd ~/sidepaw
+node host/install.js</pre>
+      <button id="copy" class="primary" data-i18n="wCopy"></button>
+      <button id="check" data-i18n="wCheck"></button>
+      <p id="error" class="note"></p>
+    </div>
+  </section>
+  <section>
+    <h2 data-i18n="wStep2"></h2>
+    <p data-i18n="wStep2Text"></p>
+    <button id="openChat" class="primary" data-i18n="openChat"></button>
+  </section>
+  <section>
+    <h2 data-i18n="wStep3"></h2>
+    <p data-i18n="wStep3Text"></p>
+    <button id="openCourses" class="primary" data-i18n="wOpenCourses"></button>
+  </section>
+  <section>
+    <h2 data-i18n="wSafe"></h2>
+    <ul>
+      <li data-i18n="wSafe1"></li>
+      <li data-i18n="wSafe2"></li>
+      <li data-i18n="wSafe3"></li>
+      <li data-i18n="wSafe4"></li>
+    </ul>
+    <p><a href="https://github.com/melissa-colin/claude-firefox-bridge#readme" target="_blank" rel="noopener" data-i18n="wMore"></a></p>
+  </section>
+  <script src="../i18n.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

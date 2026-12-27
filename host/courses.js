@@ -11,7 +11,15 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
-const root = () => process.env.SIDEPAW_COURSES || path.join(os.homedir(), 'gdrive', '.cours-teacher');
+
+// Chosen when Sidepaw was installed. The /teacher skill reads the same setting.
+function root() {
+  if (process.env.SIDEPAW_COURSES) return process.env.SIDEPAW_COURSES;
+  const state = process.env.CLAUDE_FIREFOX_BRIDGE_DIR || path.join(os.homedir(), '.claude-firefox-bridge');
+  let chosen = null;
+  try { chosen = JSON.parse(fs.readFileSync(path.join(state, 'config.json'), 'utf8')).courses; } catch { /* default */ }
+  return chosen ? chosen.replace(/^~(?=\/|$)/, os.homedir()) : path.join(os.homedir(), 'Sidepaw', 'courses');
+}
 
 function courseDir(slug) {
   if (!SLUG.test(slug || '')) throw new Error('Bad course name.');
@@ -29,7 +37,10 @@ async function readCourse(slug) {
 
 async function listCourses() {
   let names;
-  try { names = await fs.promises.readdir(root()); } catch { return { root: root(), courses: null }; }
+  try { names = await fs.promises.readdir(root()); } catch (e) {
+    // The default folder is only made with the first course.
+    return { root: root(), courses: e.code === 'ENOENT' && root().startsWith(path.join(os.homedir(), 'Sidepaw')) ? [] : null };
+  }
   const found = await Promise.all(names.filter((n) => SLUG.test(n)).map(async (slug) => {
     try {
       const c = await readCourse(slug);

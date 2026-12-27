@@ -11,6 +11,7 @@
   const STOP = /(?:^|[.!?]\s+)Mets(?:-moi| la lecture)? en pause\b/;
 
   function toUnits(course) {
+    const say = { pause: 'Petite pause.', reprise: 'On reprend.', ...course.phrases };
     const units = [{ slide: 1, kind: 'title', text: `${course.titre.replace(/[\s.]+$/, '')}.` }];
     for (const s of course.slides) {
       const title = (s.titre || '').replace(/[\s.]+$/, '');
@@ -18,8 +19,8 @@
       for (const m of s.morceaux) {
         if (m.type === 'pause') {
           // The voice says what to do, and is stopped when it starts "On reprend".
-          units.push({ slide: s.slide, kind: 'pause', text: `Petite pause. ${m.texte}`.trim().replace(/\n+/g, ' ') });
-          units.push({ slide: s.slide, kind: 'resume', text: 'On reprend.' });
+          units.push({ slide: s.slide, kind: 'pause', task: m.texte.replace(/\s+/g, ' ').trim(), text: `${say.pause} ${m.texte}`.trim().replace(/\s+/g, ' ') });
+          units.push({ slide: s.slide, kind: 'resume', text: say.reprise });
           continue;
         }
         for (const p of m.texte.split(/\n\s*\n/)) {
@@ -38,15 +39,15 @@
 
   // "Answer out loud" says nothing without the question the voice has just read. "Hide the slide and
   // draw the graph again" is complete: a question found nearby would be about something else.
-  const VAGUE = /^(?:réponds|réfléchis|fais (?:le|la|les|tes)\b|calcule|prends (?:le temps|ton temps|environ|une|deux|trois|quatre|cinq)|vrai ou faux|(?:note|écris|donne|choisis) (?:ta|tes) réponse)/i;
+  const VAGUE = /^(?:réponds|réfléchis|fais (?:le|la|les|tes)\b|calcule|prends (?:le temps|ton temps|environ|une|deux|trois|quatre|cinq)|vrai ou faux|(?:note|écris|donne|choisis) (?:ta|tes) réponse|answer\b|think\b|calculate|work (?:it|them) out|take (?:a|one|two|three|four|five)\b|true or false|(?:write|give|choose) your answers?)/i;
   // From memory: showing what was said would give the answer away.
-  const RECALL = /mémoire|redi[st]|redire|récite|raconte|de tête|sans regarder|cache|ferme les yeux/i;
-  const LISTED = /(?:^|[\s«])(?:Un|Deux|Trois|[A-D]|[a-d]|Petit [a-d]) ?:|\bQCM\b|\bQuestion [^:.?]{1,20}:[^]*\bQuestion [^:.?]{1,20}:/;
+  const RECALL = /mémoire|redi[st]|redire|récite|raconte|de tête|sans regarder|cache|ferme les yeux|memory|recite|say again|redraw|without looking|hide the|close your eyes/i;
+  const LISTED = /(?:^|[\s«])(?:Un|Deux|Trois|One|Two|Three|[A-D]|[a-d]|Petit [a-d]) ?:|\bQCM\b|\bQuestion [^:.?]{1,20}:[^]*\bQuestion [^:.?]{1,20}:/;
 
   // What is asked at a pause, and what the voice says next, which usually is the answer.
   function quizAt(units, at) {
     const stop = units[at].kind === 'stop';
-    let task = units[at].text.replace(/^Petite pause\. ?/, '');
+    let task = units[at].task || units[at].text;
     if (stop) {
       task = task.slice(task.search(STOP)).replace(/^[.!?]\s+/, '').replace(/^Mets(?:-moi| la lecture)? en pause(?: ici| maintenant)?[\s,.:]*(?:et |puis )?/, '').replace(/\s*Puis reprends\.$/, '');
       task = task ? task[0].toUpperCase() + task.slice(1) : units[at].text;

@@ -8,6 +8,9 @@
 //   node host/install.js               install
 //   node host/install.js --uninstall   remove everything this script added
 //   node host/install.js --no-claude   skip the Claude Code step
+//   node host/install.js --no-teacher  skip the /teacher skill
+//   node host/install.js --courses <folder>   where the courses are
+//   node host/install.js --check       show what is installed, change nothing
 
 const fs = require('fs');
 const os = require('os');
@@ -15,6 +18,8 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { stateDir } = require('./bridge');
 const { findClaude } = require('./chat');
+const setup = require('./setup');
+const { listCourses } = require('./courses');
 
 const HOST_NAME = 'claude_firefox_bridge';
 const EXTENSION_ID = 'claude-firefox-bridge@melissa-colin.github.io';
@@ -71,7 +76,7 @@ function install(registerClaude) {
   // The sidebar chat needs to find claude again: Firefox does not have your shell's PATH.
   const onPath = spawnSync(isWin ? 'where' : 'which', ['claude'], { encoding: 'utf8' });
   const claudeBin = (onPath.status === 0 && onPath.stdout.split(/\r?\n/)[0]) || findClaude(stateDir());
-  if (claudeBin) fs.writeFileSync(path.join(stateDir(), 'config.json'), JSON.stringify({ claude: claudeBin }, null, 2) + '\n');
+  if (claudeBin) setup.saveSettings(stateDir(), { claude: claudeBin });
   else console.log('claude was not found: the sidebar chat will not work until you run this script again.');
 
   fs.mkdirSync(manifestDir(), { recursive: true });
@@ -109,7 +114,15 @@ function install(registerClaude) {
     console.log(`(with another name instead of "${MCP_NAME}" if you already have one by that name)`);
   }
 
-  console.log('\nIf you move this folder or change your Node.js install, run this script again.');
+  if (!args.includes('--no-teacher')) {
+    const done = setup.installTeacher();
+    console.log(done === 'installed' ? 'Skill /teacher installed: type /teacher in Claude Code to make a course.'
+      : `You have your own /teacher skill in ${setup.teacherDir()}: it was left as it is.`);
+  }
+  setup.reportMissing();
+
+  console.log('\nNow restart Firefox and Claude Code.');
+  console.log('If you move this folder or change your Node.js install, run this script again.');
   if (process.platform === 'linux') {
     console.log('Firefox from Snap or Flatpak asks once for permission to start the bridge. Choose Allow.');
   }
@@ -119,6 +132,7 @@ function uninstall() {
   for (const f of [manifestPath, wrapperPath, path.join(stateDir(), 'config.json')]) {
     try { fs.unlinkSync(f); console.log(`Removed ${f}`); } catch { /* not there */ }
   }
+  if (setup.removeTeacher()) console.log('Removed the /teacher skill');
   if (isWin) spawnSync('reg', ['delete', REG_KEY, '/f'], { stdio: 'ignore' });
   if (hasClaude() && existingServer() === 'ours') {
     const r = claude(['mcp', 'remove', MCP_NAME, '--scope', 'user']);
@@ -127,5 +141,28 @@ function uninstall() {
 }
 
 const args = process.argv.slice(2);
+const at = args.indexOf('--courses');
+
+async function check() {
+  console.log(`Program for Firefox: ${fs.existsSync(manifestPath) ? 'installed' : 'NOT installed'}`);
+  const { root, courses } = await listCourses();
+  console.log(`Course folder: ${root} (${courses ? `${courses.length} courses` : 'cannot be read'})`);
+  console.log(`Skill /teacher: ${{ none: 'not installed', ours: 'installed', changed: 'installed, with your changes', other: 'your own version' }[setup.teacherState()]}`);
+  setup.reportMissing();
+}
+
+if (Number(process.versions.node.split('.')[0]) < 20) {
+  console.error(`Sidepaw needs Node.js 20 or later. This is ${process.versions.node}.`);
+  process.exit(1);
+}
+if (at >= 0) {
+  const folder = args[at + 1];
+  if (!folder || folder.startsWith('--')) { console.error('Give a folder: --courses <folder>'); process.exit(1); }
+  fs.mkdirSync(stateDir(), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(path.resolve(folder), { recursive: true });
+  setup.saveSettings(stateDir(), { courses: path.resolve(folder) });
+  console.log(`Course folder: ${path.resolve(folder)}`);
+}
 if (args.includes('--uninstall')) uninstall();
+else if (args.includes('--check')) check();
 else install(!args.includes('--no-claude'));

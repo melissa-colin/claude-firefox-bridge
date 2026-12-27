@@ -113,3 +113,4 @@ textarea::placeholder, #search::placeholder { color: var(--soft); opacity: 1; }
 .open small { display: block; color: var(--soft); overflow: hidden; text-overflow: ellipsis; }
 .tool { min-width: 0; }
 .tool span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; }
+#text:focus-visible { outline: none; } /* the whole box is already highlighted */

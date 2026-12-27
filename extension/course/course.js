@@ -306,32 +306,40 @@ async function findVoice() {
   const open = await browser.tabs.query({ url: `${new URL(readerUrl).protocol}//${new URL(readerUrl).hostname}/*` });
   for (const tab of open.filter((o) => /\/reader\/library\/./.test(o.url))) {
     try {
-      if ((await attach(tab.id)).matches) { await save({ url: (await browser.tabs.get(tab.id)).url }); return true; }
+      tabId = tab.id;
+      if (await adopt()) return true;
     } catch { /* protected or closed */ }
   }
+  // At its saved address, else by its title in the library.
   const { url } = (await allProgress())[slug] || {};
-  if (url && url.startsWith(`${readerUrl}/`)) {
-    const tab = await browser.tabs.create({ url, active: false });
+  const known = url && url.startsWith(`${readerUrl}/`);
+  const tab = await browser.tabs.create({ url: known ? url : `${readerUrl}/reader/library`, active: false });
+  if (known) {
     if ((await attach(tab.id)).matches) return true;
+    await browser.tabs.update(tab.id, { url: `${readerUrl}/reader/library` });
+    await new Promise((r) => setTimeout(r, 500));
   }
+  await attach(tab.id);
+  if (await reader('openBook', { title: units[0].text }) && await adopt()) return true;
+  await browser.tabs.remove(tab.id).catch(() => {});
   tabId = null;
   return false;
 }
 
+// Keeps the address of the book that is open in the ElevenReader tab, if it is this course.
+async function adopt() {
+  if (!(await attach(tabId)).matches) return false;
+  await save({ url: (await browser.tabs.get(tabId)).url });
+  return true;
+}
+
 async function importCourse() {
   say(t('importing'));
-  const [here] = await browser.tabs.query({ active: true, currentWindow: true });
   const tab = await browser.tabs.create({ url: `${readerUrl}/reader/library`, active: false });
-  const state = await attach(tab.id).catch(() => null);
-  const done = state && await reader('importText', { name: `${slug}.txt`, text: Units.toText(units) }).catch(() => null);
-  if (done && done.ok) {
-    if ((await browser.tabs.get(tab.id)).url !== done.url) await browser.tabs.update(tab.id, { url: done.url });
-    await new Promise((r) => setTimeout(r, 500));
-    // A new text can take a while to be ready.
-    for (let i = 0; i < 5; i++) {
-      if ((await attach(tab.id).catch(() => ({}))).matches) { await save({ url: done.url }); if (here) await browser.tabs.update(here.id, { active: true }); return true; }
-    }
-  }
+  try {
+    await attach(tab.id);
+    if (await reader('importText', { name: `${slug}.txt`, text: Units.toText(units), title: units[0].text }) && await adopt()) return true;
+  } catch { /* closed, or the site has changed */ }
   tabId = null;
   say(t('importFailed'), t('downloadText'), downloadText);
   await browser.tabs.update(tab.id, { active: true });
@@ -381,8 +389,8 @@ async function play() {
     }
     // Firefox may refuse sound in a tab the user never clicked in.
     const start = Date.now();
-    while (!playing && Date.now() - start < 12000) await new Promise((r) => setTimeout(r, 200));
-    if (playing) say('');
+    while (!playing && tabId !== null && Date.now() - start < 12000) await new Promise((r) => setTimeout(r, 200));
+    if (playing || tabId === null) say('');
     else say(t('voiceBlocked'), t('showVoice'), showVoice);
   } catch (e) { say(e.message); } finally { busy = false; drawPlay(); }
 }

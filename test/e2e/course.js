@@ -10,14 +10,16 @@ const path = require('path');
 const { launch, serve, until, sleep, UUID } = require('./lib');
 
 const READER = `<!DOCTYPE html><title>Faux lecteur</title><style>body{margin:0;font:16px sans-serif}#bar{position:fixed;bottom:0;background:#fff}p{margin:0;height:60px}</style>
-<div id="top"><button aria-label="Import">Import</button><a id="old" href="/reader/library/u:vieux">Autre livre</a><button aria-label="Play">Play</button></div>
+<div id="top"><button aria-label="Import">Import</button><div id="cards"></div></div>
 <div id="dialog" role="dialog" hidden><input type="file"><button id="up" disabled>Upload</button></div>
 <div id="text" style="position:relative"></div><div id="bar"></div>
 <script>
 const $ = (i) => document.getElementById(i); let paras = [], at = 0, on = false, timer;
 document.querySelector('[aria-label=Import]').onclick = () => { $('dialog').hidden = false; };
 document.querySelector('input').onchange = async (e) => { window.txt = await e.target.files[0].text(); $('up').disabled = false; };
-$('up').onclick = () => setTimeout(() => { localStorage.book = window.txt; localStorage.pos = 0; history.pushState(0, '', '/reader/library/u:neuf'); book(); }, 400);
+$('up').onclick = () => setTimeout(() => { localStorage.book = window.txt; localStorage.pos = 0; localStorage.imports = Number(localStorage.imports || 0) + 1; $('dialog').hidden = true; cards(); }, 400);
+function cards() { $('cards').innerHTML = ''; const add = (title, line, open) => { const d = document.createElement('div'); d.innerHTML = '<div><h3></h3><p></p></div><button aria-label="Play">Play</button>'; d.querySelector('h3').textContent = title; d.querySelector('p').textContent = line; d.querySelector('h3').onclick = open; $('cards').append(d); };
+  add('Cours...', 'Cours tout autre.', () => { throw 1; }); if (localStorage.book) { const l = localStorage.book.split('\\n')[0]; add(l.slice(0, 8) + '...', l, () => { history.pushState(0, '', '/reader/library/u:neuf'); setTimeout(book, 500); }); } }
 const CHUNK = 8, H = 60;
 function draw() {
   const first = Math.max(0, Math.floor((scrollY - 600) / (H * CHUNK))), last = Math.ceil((scrollY + innerHeight + 600) / (H * CHUNK));
@@ -35,7 +37,7 @@ function begin() { on = true; window.begun = true; bar(); draw(); clearTimeout(t
 function step() { if (!on) return; if (at < paras.length - 1) { at++; localStorage.pos = at; scrollTo(0, at * H - 300); draw(); timer = setTimeout(step, 350); } else { on = false; bar(); } }
 function bar() { $('bar').innerHTML = ''; const b = document.createElement('button'); b.ariaLabel = on ? 'Pause' : 'Play'; b.textContent = '>'; b.onclick = () => { if (on) { on = false; clearTimeout(timer); bar(); } else begin(); }; $('bar').append(b); }
 function book() { $('top').hidden = $('dialog').hidden = true; $('top').style.display = $('dialog').style.display = 'none'; paras = localStorage.book.trim().split('\\n\\n'); at = Number(localStorage.pos); $('text').style.height = paras.length * H + 'px'; bar(); draw(); onscroll = draw; }
-$('dialog').hidden = true; if (location.pathname.endsWith('u:neuf')) setTimeout(book, 300); else if (location.pathname.endsWith('u:vieux')) { localStorage.setItem('x', 1); paras = ['Rien', 'à', 'voir']; bar(); draw(); }
+$('dialog').hidden = true; if (location.pathname.endsWith('u:neuf')) setTimeout(book, 6000); else if (location.pathname.endsWith('u:vieux')) { localStorage.setItem('x', 1); paras = ['Rien', 'à', 'voir']; bar(); draw(); } else setTimeout(cards, 1500);
 </script>`;
 
 // A plain PDF with one empty page per slide, each of its own colour.
@@ -148,9 +150,23 @@ function pdf(n) {
     console.log('ok   course: delete asks first, and can be undone');
     await m.js('document.querySelector("#list .course").click()');
     await until(async () => (await slide()) === left, 'reopened', 6000);
-    assert.equal(await get('courseTitle'), 'Mon cours à moi');
+    await until(async () => (await get('courseTitle')) === 'Mon cours à moi' && !await visible('message'), 'new name shown', 5000);
     await click('play');
     await until(async () => (await slide()) === left + 1, 'voice resumes there', 15000);
+    // The reported bug: reader tab closed, slow page, then no saved address at all.
+    const closeReader = () => m.js('return browser.tabs.query({ url: "http://localhost/*" }).then((l) => browser.tabs.remove(l.map((x) => x.id)))');
+    for (const forget of [false, true]) {
+      await until(() => m.js('return !document.getElementById("play").disabled'), 'ready', 15000);
+      await closeReader();
+      if (forget) await m.js('return browser.storage.local.get("courseProgress").then(({ courseProgress: p }) => { delete p.essai.url; return browser.storage.local.set({ courseProgress: p }); })');
+      await until(async () => !await isPlaying(), 'stopped', 3000);
+      await sleep(300);
+      await click('play');
+      await until(async () => await isPlaying() || await visible('messageBtn') && await visible('message'), 'found again', 30000);
+      assert.ok(await isPlaying(), await get('message'));
+    }
+    assert.equal(await m.js('return browser.tabs.query({ url: "http://localhost/*" }).then((l) => l.length)'), 1);
+    console.log('ok   course: finds its book again, by address then by title');
     console.log('ok   course: resumes where it stopped');
 
     const chat = (script, args = []) => m.js(`const d = document.getElementById('chat').contentDocument; ${script}`, args);

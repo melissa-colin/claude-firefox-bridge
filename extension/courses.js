@@ -7,6 +7,7 @@ const courseRequests = new Map();
 let nextCourseRequest = 1;
 let courseNow = null; // { slug, slide, total, title, text, quiz }
 let coursePort = null;
+let wantedCourse = null; // the course on screen, whose conversation the chat shows
 
 function tellCourse(msg) {
   if (coursePort && chat.course && courseNow && courseNow.slug === chat.course) coursePort.postMessage(msg);
@@ -58,10 +59,13 @@ browser.runtime.onConnect.addListener((p) => {
   if (p.name !== 'course') return;
   if (p.sender.id !== browser.runtime.id || !p.sender.url.startsWith(browser.runtime.getURL('course/'))) { p.disconnect(); return; }
   coursePort = p;
-  p.onDisconnect.addListener(() => { if (coursePort === p) { coursePort = null; courseNow = null; } });
+  p.onDisconnect.addListener(() => { if (coursePort === p) { coursePort = null; courseNow = null; wantedCourse = null; } });
   p.onMessage.addListener((msg) => {
     if (msg.op === 'where') courseNow = msg.where;
-    else if (msg.op === 'chat') openCourseChat(msg.slug);
+    else if (msg.op === 'chat') {
+      wantedCourse = msg.slug;
+      if (wantedCourse) openCourseChat(wantedCourse);
+    }
     else {
       askCourse(msg.op, msg.args).then(
         (result) => p.postMessage({ id: msg.id, result }),
@@ -71,10 +75,11 @@ browser.runtime.onConnect.addListener((p) => {
   });
 });
 
-// Each course has its own conversation, found again the next time.
+// Each course has its own conversation, found again the next time. A reply in progress
+// in another conversation is not cut: its end calls this again.
 async function openCourseChat(slug) {
-  if (chat.course === slug) return;
   await historyQueue;
+  if (chat.course === slug || chat.busy || wantedCourse !== slug) return;
   const known = (await readHistory()).find((c) => c.course === slug);
   if (known) await openConversation(known.id);
   else switchTo({ ...newConversation(), course: slug });

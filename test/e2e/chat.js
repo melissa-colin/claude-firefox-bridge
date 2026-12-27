@@ -51,6 +51,26 @@ const { launch, serve, until } = require('./lib');
     await idle();
     assert.ok(Date.now() - start < 4000);
     console.log('ok   chat: stop');
+    const table = await m.js(`const d = document.createElement('div');
+      (window.wrappedJSObject || window).renderMarkdown(d, arguments[0]); return d.innerHTML;`, ['Avant\n| Besoin | **Actif** |\n|:---|---|\n| Peau <b> | a \\| b |\n| Seul |\n\nAprès | rien']);
+    assert.equal(table, '<p>Avant</p><div class="table"><table><thead><tr><th>Besoin</th><th><strong>Actif</strong></th></tr></thead><tbody><tr><td>Peau &lt;b&gt;</td><td>a | b</td></tr><tr><td>Seul</td><td></td></tr></tbody></table></div><p>Après | rien</p>');
+    console.log('ok   chat: tables');
+    // A real click: Firefox only lets a page write to the clipboard after one.
+    const found = await m.cmd('WebDriver:FindElement', { using: 'css selector', value: '.user .copy' });
+    await m.cmd('WebDriver:ElementClick', { id: Object.values(found)[0] });
+    await until(() => m.js('return !!document.querySelector(".user .copy.copied")'), 'copied', 3000);
+    await m.cmd('Marionette:SetContext', { value: 'chrome' });
+    const pasted = await m.js(`const tr = Cc['@mozilla.org/widget/transferable;1'].createInstance(Ci.nsITransferable); tr.init(null); tr.addDataFlavor('text/plain');
+      Services.clipboard.getData(tr, Services.clipboard.kGlobalClipboard); const o = {}; tr.getTransferData('text/plain', o); return o.value.QueryInterface(Ci.nsISupportsString).data;`);
+    await m.cmd('Marionette:SetContext', { value: 'content' });
+    assert.equal(pasted, await m.js('return document.querySelector(".user").textContent'));
+    if (process.env.SHOTS) {
+      await m.js(`const el = [...document.querySelectorAll('.claude')].pop(); const d = document.createElement('div'); el.prepend(d);
+        (window.wrappedJSObject || window).renderMarkdown(d, arguments[0]); document.body.style.width = '330px'; d.scrollIntoView();`, ['| Ton besoin | Actif prouvé | À éviter |\n|---|---|---|\n| Peau très sèche | **Glycérine**, urée 5 % | Huiles essentielles |\n| Pores visibles | Acide salicylique | Gommages à grains |']);
+      fs.writeFileSync(`${process.env.SHOTS}/16-tableau.png`, Buffer.from(await m.cmd('WebDriver:TakeScreenshot', { full: false }), 'base64'));
+      await m.js('document.body.style.width = ""');
+    }
+    console.log('ok   chat: copy a message');
     await m.js('document.getElementById("reset").click()');
     await until(async () => !(await text()).includes('MIRABELLE'), 'reset');
     console.log('ok   chat: new conversation');

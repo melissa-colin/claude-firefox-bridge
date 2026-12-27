@@ -163,6 +163,7 @@ function onChatEvent(e) {
     tellCourse({ event: 'replied', failed: !!(e.error || e.code) });
     if (e.code === 'err_sessionLost') Object.assign(chat, { session: null, from: null });
     saveConversation();
+    if (wantedCourse) openCourseChat(wantedCourse);
   }
   chatChanged();
 }
@@ -230,7 +231,7 @@ browser.runtime.onConnect.addListener((p) => {
     else if (msg.op === 'stop') {
       answerApproval('no');
       if (port) port.postMessage({ type: 'chat', op: 'stop' });
-    } else if (msg.op === 'reset') switchTo({ ...newConversation(), course: chat.course });
+    } else if (msg.op === 'reset') switchTo({ ...newConversation(), course: msg.inCourse && courseNow ? courseNow.slug : null });
     else if (msg.op === 'courses') openCoursePage();
     else if (msg.op === 'open') openConversation(msg.id);
     else if (msg.op === 'folder' && !msg.folder) setFolder(null);

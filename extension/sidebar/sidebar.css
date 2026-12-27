@@ -39,7 +39,19 @@ main > .tool { margin-bottom: 4px; }
 main > .tool + :not(.tool) { margin-top: 14px; }
 .user { white-space: pre-wrap; width: fit-content; max-width: 88%; margin-left: auto; padding: 8px 13px; border-radius: 16px 16px 4px 16px; background: var(--hover); }
 .claude > :first-child { margin-top: 0; }
-.claude > :last-child { margin-bottom: 0; }
+.claude > :nth-last-child(2) { margin-bottom: 0; }
+.claude .table { overflow-x: auto; margin: 10px 0; }
+.claude table { border-collapse: collapse; font-size: 13px; line-height: 1.45; }
+.claude th, .claude td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 80px; overflow-wrap: break-word; }
+.claude th { font-weight: 600; }
+.copy { display: block; width: 28px; height: 28px; padding: 6px; border: 0; border-radius: 7px; background: transparent; color: var(--soft); }
+.copy::before { content: ''; display: block; width: 16px; height: 16px; background: currentColor; mask: url(copy.svg) center / contain no-repeat; }
+.copy.copied { color: var(--accent); }
+.copy.copied::before { mask-image: url(check.svg); }
+.copy:hover { background: var(--hover); color: var(--text); }
+.claude .copy { margin: 4px 0 0 -6px; }
+.user { position: relative; }
+.user .copy { position: absolute; right: 100%; bottom: 2px; margin-right: 4px; }
 .claude pre { overflow-x: auto; padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
 .claude h4 { margin: 16px 0 4px; font-size: 14.5px; }
 .claude ul, .claude ol { padding-left: 20px; }

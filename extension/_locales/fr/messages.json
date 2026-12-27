@@ -14,6 +14,12 @@
  "modelDefault": {
   "message": "Modèle par défaut"
  },
+ "copy": {
+  "message": "Copier"
+ },
+ "copied": {
+  "message": "Copié"
+ },
  "newChat": {
   "message": "Nouvelle conversation"
  },

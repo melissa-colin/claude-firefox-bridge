@@ -35,10 +35,30 @@ function make(tag, className, text) {
 // Conversation
 // ---------------------------------------------------------------------------
 
+function copyButton(text) {
+  const b = make('button', 'copy');
+  b.type = 'button';
+  const label = (key) => { b.title = t(key); b.setAttribute('aria-label', t(key)); };
+  label('copy');
+  b.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(text);
+    b.classList.add('copied');
+    label('copied');
+    setTimeout(() => { b.classList.remove('copied'); label('copy'); }, 1500);
+  });
+  return b;
+}
+
 function draw(item) {
   if (item.role === 'claude') {
     const el = make('div', 'claude');
     renderMarkdown(el, item.text);
+    el.append(copyButton(item.text));
+    return el;
+  }
+  if (item.role === 'user') {
+    const el = make('div', 'user', item.text);
+    el.append(copyButton(item.text));
     return el;
   }
   if (item.role === 'tool') {
@@ -274,7 +294,7 @@ $('text').addEventListener('keydown', (e) => {
 });
 for (const b of document.querySelectorAll('#ideas button')) b.addEventListener('click', () => send(b.textContent));
 $('stop').addEventListener('click', () => port.postMessage({ op: 'stop' }));
-$('reset').addEventListener('click', () => { port.postMessage({ op: 'reset' }); showHistory(false); $('text').focus(); });
+$('reset').addEventListener('click', () => { port.postMessage({ op: 'reset', inCourse: window.parent !== window }); showHistory(false); $('text').focus(); });
 $('courses').addEventListener('click', () => port.postMessage({ op: 'courses' }));
 $('historyBtn').addEventListener('click', () => showHistory($('history').hidden));
 $('search').addEventListener('input', renderHistory);

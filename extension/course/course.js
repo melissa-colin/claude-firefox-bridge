@@ -164,6 +164,7 @@ async function showLibrary() {
   if (playing) await reader('pause').catch(() => {});
   closeQuiz();
   slug = null;
+  wantChat();
   document.title = `${t('courses')} · Sidepaw`;
   window.history.replaceState(null, '', location.pathname);
   $('player').hidden = true;
@@ -214,6 +215,12 @@ function image(n) {
   }
   return images.get(n);
 }
+
+// The chat is shared with the sidebar: the course takes it back when it is on screen again.
+function wantChat() {
+  port.postMessage({ op: 'chat', slug: document.hidden ? null : slug });
+}
+document.addEventListener('visibilitychange', wantChat);
 
 // Tells the chat what is on screen, and the question that waits for an answer.
 function tellWhere() {
@@ -312,7 +319,7 @@ async function openCourse(name) {
   unit = p.done ? 0 : Math.max(start, 0);
   showSlide(units[unit].slide);
   drawScript();
-  port.postMessage({ op: 'chat', slug });
+  wantChat();
   if (!$('chat').src) $('chat').src = '../sidebar/sidebar.html';
   drawPlay();
 }

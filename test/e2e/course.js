@@ -264,6 +264,34 @@ function pdf(n) {
     await m.cmd('WebDriver:Refresh');
     await until(() => m.js('const d = document.getElementById("chat").contentDocument; return d && d.body && d.body.textContent.includes("MIRTILLE-42")'), 'conversation of the course kept', 8000);
     console.log('ok   course: its conversation comes back');
+
+    // The reported bug: a new conversation in the sidebar, next to another page, was still about the course.
+    const show = (part) => m.js('return browser.tabs.query({}).then((l) => browser.tabs.update(l.find((x) => x.url.includes(arguments[0])).id, { active: true })).then(() => true)', [part]);
+    const about = () => m.js('return document.body.dataset.course');
+    await m.openExtensionPage('sidebar/sidebar.html');
+    const side = await m.cmd('WebDriver:GetWindowHandle');
+    await until(async () => await about() === 'true', 'the sidebar shows the last conversation', 5000);
+    await click('reset');
+    await until(async () => await about() === 'false', 'a new conversation in the sidebar is not about the course', 3000);
+    assert.equal(await visible('tabRow'), true);
+    await show('course.html');
+    await m.cmd('WebDriver:SwitchToWindow', { handle: page });
+    await until(() => chat('return d.body.dataset.course === "true" && d.body.textContent.includes("MIRTILLE-42")'), 'the course takes its conversation back', 5000);
+    await chat('d.getElementById("reset").click()');
+    await until(() => chat('return !d.getElementById("empty").hidden'), 'new conversation in the course', 3000);
+    assert.equal(await chat('return d.body.dataset.course'), 'true');
+    // A reply in progress elsewhere is not cut when the course comes back on screen.
+    await show('sidebar.html');
+    await m.cmd('WebDriver:SwitchToWindow', { handle: side });
+    await click('reset');
+    await until(async () => await about() === 'false', 'general conversation', 3000);
+    await m.js('document.getElementById("model").value = "haiku"; document.getElementById("text").value = "Réponds seulement le mot PAPAYE."; document.getElementById("form").requestSubmit()');
+    await until(() => visible('stop'), 'reply in progress', 3000);
+    await show('course.html');
+    await until(async () => await about() === 'true', 'the course waits for the end of the reply', 40000);
+    const saved = await m.js('return browser.storage.local.get().then((s) => Object.values(s).find((c) => c && c.items && !c.course && c.items.some((i) => i.role === "claude" && /PAPAYE/.test(i.text))) ? true : false)');
+    assert.ok(saved, 'the reply is complete and saved');
+    console.log('ok   course: a new conversation elsewhere is not about the course');
   } catch (e) { process.exitCode = 1; console.log('FAIL', e.stack.split('\n').slice(0, 1).join(), '\n', (await m.js('return document.body.innerText').catch(() => '')).slice(-500)); await shot('echec-cours').catch(() => {}); } finally {
     fx.close();
     server.close();

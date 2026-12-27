@@ -34,6 +34,30 @@
     parent.append(text.slice(last));
   }
 
+  const DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+  const cells = (line) => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+
+  function table(rows) {
+    const [head, ...body] = rows.map(cells);
+    const row = (tag, texts) => {
+      const tr = make('tr');
+      for (let i = 0; i < head.length; i++) {
+        const cell = make(tag);
+        inline(cell, texts[i] || '');
+        tr.append(cell);
+      }
+      return tr;
+    };
+    const el = make('table');
+    el.append(make('thead'), make('tbody'));
+    el.tHead.append(row('th', head));
+    el.tBodies[0].append(...body.map((r) => row('td', r)));
+    const box = make('div');
+    box.className = 'table';
+    box.append(el);
+    return box;
+  }
+
   globalThis.renderMarkdown = (parent, source) => {
     const lines = source.split('\n');
     let list = null;
@@ -46,6 +70,15 @@
         const pre = make('pre');
         pre.append(make('code', code.join('\n')));
         parent.append(pre);
+        list = para = null;
+        continue;
+      }
+      const next = lines[i + 1] || '';
+      if (line.includes('|') && next.includes('|') && DIVIDER.test(next) && cells(line).length === cells(next).length) {
+        const rows = [line];
+        for (i += 2; i < lines.length && lines[i].includes('|'); i++) rows.push(lines[i]);
+        i--;
+        parent.append(table(rows));
         list = para = null;
         continue;
       }

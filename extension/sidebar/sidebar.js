@@ -6,37 +6,54 @@ let port;
 let windowId;
 let blocked = [];
 let view = { items: [], busy: false };
+let history = [];
+let shown = null; // id of the conversation on screen
 const rendered = []; // JSON of each item shown, to redraw only what changed
 
 function connect() {
   port = browser.runtime.connect({ name: 'sidebar' });
-  port.onMessage.addListener((s) => { view = s; render(); });
+  port.onMessage.addListener((m) => {
+    if (m.history) { history = m.history; renderHistory(); }
+    if (m.models) renderModels(m.models);
+    if (m.view) { view = m.view; render(); }
+  });
   port.onDisconnect.addListener(() => setTimeout(connect, 1000));
 }
 
-function draw(item) {
-  const el = document.createElement('div');
-  if (item.role === 'claude') {
-    el.className = 'claude';
-    renderMarkdown(el, item.text);
-  } else if (item.role === 'tool') {
-    el.className = `tool ${item.state}`;
-    el.textContent = `${{ running: '…', done: '✓', error: '✗' }[item.state]} ${t(`tool_${item.name}`) || item.name}`;
-    el.title = item.input;
-  } else {
-    el.className = item.role === 'error' ? 'error-box' : item.role;
-    el.textContent = (item.code && t(item.code)) || item.text;
-  }
+function make(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
   return el;
+}
+
+// ---------------------------------------------------------------------------
+// Conversation
+// ---------------------------------------------------------------------------
+
+function draw(item) {
+  if (item.role === 'claude') {
+    const el = make('div', 'claude');
+    renderMarkdown(el, item.text);
+    return el;
+  }
+  if (item.role === 'tool') {
+    const el = make('div', `tool ${item.state}`, t(`tool_${item.name}`) || item.name);
+    el.title = item.input;
+    return el;
+  }
+  return make('div', item.role === 'error' ? 'error-box' : item.role, (item.code && t(item.code)) || item.text);
 }
 
 function render() {
   const log = $('log');
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-  if (rendered.length > view.items.length || !rendered.length) {
+  if (shown !== view.id || rendered.length > view.items.length) {
     log.replaceChildren();
     rendered.length = 0;
+    shown = view.id;
   }
+  log.querySelector('.working')?.remove();
   view.items.forEach((item, i) => {
     const json = JSON.stringify(item);
     if (rendered[i] === json) return;
@@ -45,29 +62,48 @@ function render() {
     else log.append(el);
     rendered[i] = json;
   });
-  if (!view.items.length) {
-    const p = document.createElement('div');
-    p.className = 'empty';
-    p.textContent = view.status === 'connected'
-      ? t('empty')
-      : `${t('notConnected')}${view.error ? ` ${view.error}` : ''}`;
-    log.replaceChildren(p);
-  }
+  if (view.busy && !view.approval) log.append(make('div', 'working', t('working')));
+  $('empty').hidden = view.items.length > 0;
+  log.hidden = !view.items.length;
   if (atBottom) log.scrollTop = log.scrollHeight;
 
-  $('dot').className = `dot ${view.status}`;
-  $('dot').title = view.status === 'connected' ? t('st_connected') : view.error || t('st_error');
+  $('title').textContent = view.title || 'Sidepaw';
+  $('title').title = view.title || '';
+  $('offline').hidden = view.status === 'connected' || view.status === 'connecting';
+  $('offline').textContent = `${t('notConnected')}${view.error ? ` ${view.error}` : ''}`;
   $('send').hidden = view.busy;
   $('stop').hidden = !view.busy;
-  $('busy').hidden = !view.busy || !!view.approval;
   $('approval').hidden = !view.approval;
   if (view.approval) {
-    $('always').hidden = $('loginNote').hidden = true;
-    if (view.approval.login) $('loginNote').hidden = false;
-    else $('always').hidden = false;
+    showHistory(false);
+    $('always').hidden = view.approval.login;
+    $('loginNote').hidden = !view.approval.login;
     $('question').textContent = view.approval.login
       ? t('approveLogin', view.approval.site) : t('approve', t(`act_${view.approval.action}`), view.approval.site);
   }
+}
+
+// The list comes from the user's own Claude Code.
+function renderModels(models) {
+  const select = $('model');
+  const wanted = select.dataset.wanted || '';
+  const option = (m) => {
+    const o = make('option', '', m.name);
+    o.value = m.value;
+    o.title = m.description;
+    return o;
+  };
+  const first = make('option', '', t('modelDefault'));
+  first.value = '';
+  select.replaceChildren(first, ...models.filter((m) => !m.old).map(option));
+  const old = models.filter((m) => m.old);
+  if (old.length) {
+    const group = make('optgroup');
+    group.label = t('olderModels');
+    group.append(...old.map(option));
+    select.append(group);
+  }
+  select.value = models.some((m) => m.value === wanted) ? wanted : '';
 }
 
 async function showTab() {
@@ -76,37 +112,126 @@ async function showTab() {
   const [tab] = await browser.tabs.query({ active: true, windowId });
   const web = tab && /^https?:/.test(tab.url || '');
   const usable = web && !Policy.isBlocked(tab.url, blocked);
+  const host = web ? Policy.hostOf(tab.url).replace(/^www\./, '') : '';
   $('withTab').disabled = !usable;
-  $('tabName').textContent = usable ? t('shareHost', Policy.hostOf(tab.url)) : t(web ? 'blockedForClaude' : 'pageUnavailable');
+  $('tabName').textContent = usable ? host : t(web ? 'blockedForClaude' : 'pageUnavailable');
+  $('tabRow').title = usable ? t('shareHost', host) : '';
 }
 
-function submit() {
-  const text = $('text').value.trim();
-  if (!text || view.busy) return;
-  port.postMessage({ op: 'send', text, model: $('model').value, windowId, withTab: $('withTab').checked && !$('withTab').disabled });
-  $('text').value = '';
+function send(text) {
+  if (!text.trim() || view.busy) return;
+  port.postMessage({ op: 'send', text: text.trim(), model: $('model').value, windowId, withTab: $('withTab').checked && !$('withTab').disabled });
   $('log').scrollTop = $('log').scrollHeight;
 }
 
+function submit() {
+  if (view.busy) return;
+  send($('text').value);
+  $('text').value = '';
+  grow();
+}
+
+function grow() {
+  const el = $('text');
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+// ---------------------------------------------------------------------------
+// History
+// ---------------------------------------------------------------------------
+
+function showHistory(on) {
+  $('history').hidden = !on;
+  $('chat').hidden = on;
+  $('historyBtn').setAttribute('aria-expanded', String(on));
+  if (on) { $('search').value = ''; renderHistory(); $('search').focus(); }
+}
+
+function dayOf(time) {
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (time >= midnight) return t('today');
+  if (time >= midnight - 86400000) return t('yesterday');
+  return new Date(time).toLocaleDateString(browser.i18n.getUILanguage(), { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// Deleting cannot be undone: the first click only asks.
+function confirmButton(button, label, action) {
+  let timer = null;
+  const before = [...button.childNodes];
+  button.addEventListener('click', () => {
+    if (timer) { clearTimeout(timer); timer = null; button.classList.remove('confirm'); button.replaceChildren(...before); action(); return; }
+    button.classList.add('confirm');
+    button.textContent = label;
+    timer = setTimeout(() => { timer = null; button.classList.remove('confirm'); button.replaceChildren(...before); }, 3000);
+  });
+}
+
+function trashIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13');
+  svg.append(path);
+  return svg;
+}
+
+function renderHistory() {
+  if ($('history').hidden) return;
+  const q = $('search').value.trim().toLowerCase();
+  const found = history.filter((c) => c.title.toLowerCase().includes(q));
+  const nodes = [];
+  let day = null;
+  for (const c of found) {
+    if (dayOf(c.updated) !== day) { day = dayOf(c.updated); nodes.push(make('h3', '', day)); }
+    const row = make('div', c.id === view.id ? 'row current' : 'row');
+    const open = make('button', 'open', c.title);
+    open.title = c.title;
+    open.addEventListener('click', () => { port.postMessage({ op: 'open', id: c.id }); showHistory(false); });
+    const del = make('button', 'delete');
+    del.append(trashIcon());
+    del.title = t('delete');
+    del.setAttribute('aria-label', `${t('delete')} : ${c.title}`);
+    confirmButton(del, t('deleteConfirm'), () => port.postMessage({ op: 'delete', id: c.id }));
+    row.append(open, del);
+    nodes.push(row);
+  }
+  if (!found.length) nodes.push(make('p', '', t(history.length ? 'noMatch' : 'noHistory')));
+  $('list').replaceChildren(...nodes);
+  $('clearAll').hidden = !history.length;
+}
+
+// ---------------------------------------------------------------------------
+
 $('form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+$('text').addEventListener('input', grow);
 $('text').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
 });
+for (const b of document.querySelectorAll('#ideas button')) b.addEventListener('click', () => send(b.textContent));
 $('stop').addEventListener('click', () => port.postMessage({ op: 'stop' }));
-$('reset').addEventListener('click', () => port.postMessage({ op: 'reset' }));
+$('reset').addEventListener('click', () => { port.postMessage({ op: 'reset' }); showHistory(false); $('text').focus(); });
+$('historyBtn').addEventListener('click', () => showHistory($('history').hidden));
+$('search').addEventListener('input', renderHistory);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('history').hidden) showHistory(false); });
+confirmButton($('clearAll'), t('deleteAllConfirm'), () => port.postMessage({ op: 'deleteAll' }));
 for (const b of document.querySelectorAll('[data-answer]')) {
   b.addEventListener('click', () => {
     if (view.approval) port.postMessage({ op: 'approve', answer: b.dataset.answer, site: view.approval.site });
   });
 }
-$('model').addEventListener('change', () => browser.storage.local.set({ model: $('model').value }));
+$('model').addEventListener('change', () => {
+  $('model').dataset.wanted = $('model').value;
+  browser.storage.local.set({ model: $('model').value });
+});
 
 (async () => {
   windowId = (await browser.windows.getCurrent()).id;
-  $('model').value = (await browser.storage.local.get('model')).model || '';
+  $('model').dataset.wanted = (await browser.storage.local.get('model')).model || '';
   connect();
   showTab();
   browser.tabs.onActivated.addListener(showTab);
   browser.tabs.onUpdated.addListener(showTab, { properties: ['status', 'url'] });
-  browser.storage.onChanged.addListener(showTab);
+  browser.storage.onChanged.addListener((c) => { if (c.blocked) showTab(); });
 })();

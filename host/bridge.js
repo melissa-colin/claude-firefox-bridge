@@ -113,10 +113,13 @@ function runNativeHost() {
 
   function onChatCommand(msg) {
     try {
-      if (msg.op === 'send') chat.send(msg.text, msg.model);
+      if (msg.op === 'send') chat.send(msg);
       else if (msg.op === 'stop') chat.stop();
       else if (msg.op === 'reset') chat.reset();
+      else if (msg.op === 'forget') chat.forget(msg.sessions);
+      else if (msg.op === 'models') chat.models();
     } catch (e) {
+      if (msg.op !== 'send') return;
       sendToExtension({ type: 'chat', event: { kind: 'done', error: e.message, code: e.chatCode } });
     }
   }

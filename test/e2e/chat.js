@@ -4,6 +4,8 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { launch, serve, until } = require('./lib');
 
 (async () => {
@@ -16,9 +18,11 @@ const { launch, serve, until } = require('./lib');
   const say = (t) => m.js('document.getElementById("text").value = arguments[0]; document.getElementById("form").requestSubmit()', [t]);
   const idle = () => until(() => m.js('return document.getElementById("send").hidden === false && document.querySelectorAll(".claude, .error-box").length > 0'), 'end of reply', 60000);
   try {
-    await m.cmd('WebDriver:SetWindowRect', { width: 460, height: 800 });
+    await m.cmd('WebDriver:SetWindowRect', { width: 350, height: 900 });
     await m.openExtensionPage('sidebar/sidebar.html');
-    await until(() => m.js('return document.getElementById("dot").classList.contains("connected")'), 'connected');
+    await until(() => m.js('return document.querySelectorAll("#model option").length > 5'), 'models', 20000);
+    assert.ok(await m.js('return [...document.querySelectorAll("#model optgroup option")].some((o) => /Opus 4/.test(o.textContent))'), 'older versions');
+    assert.equal(await m.js('return document.getElementById("offline").hidden'), true);
     await shot('1-vide');
     await m.js('document.getElementById("model").value = "haiku"');
     await say(`Ouvre http://127.0.0.1:${port}/ dans un nouvel onglet avec active=false, lis la page, donne-moi le mot du jour, puis clique sur le bouton Gagner.`);
@@ -30,14 +34,14 @@ const { launch, serve, until } = require('./lib');
     await shot('3-reponse');
     const t = await text();
     assert.match(t, /MIRABELLE/);
-    assert.match(t, /✓ Clicks/);
+    assert.match(t, /Clicks/);
     console.log('ok   chat: approval, page reading, click');
 
     await say('Ouvre http://localhost:' + port + '/ dans un nouvel onglet.');
     await until(() => m.js('return !document.getElementById("approval").hidden'), 'second approval', 40000);
     await m.js('document.querySelector("[data-answer=no]").click()');
     await idle();
-    assert.match(await text(), /✗ Opens a tab/);
+    assert.equal(await m.js('return [...document.querySelectorAll(".tool.error")].pop().textContent'), 'Opens a tab');
     console.log('ok   chat: refusal');
 
     await say('Sans réfléchir ni utiliser d\'outil, compte de 1 à 600, un nombre par ligne.');
@@ -46,11 +50,31 @@ const { launch, serve, until } = require('./lib');
     const start = Date.now();
     await idle();
     assert.ok(Date.now() - start < 4000);
-    assert.ok(!/restarted/.test(await text()));
     console.log('ok   chat: stop');
     await m.js('document.getElementById("reset").click()');
     await until(async () => !(await text()).includes('MIRABELLE'), 'reset');
     console.log('ok   chat: new conversation');
+
+    const sessions = path.join(os.homedir(), '.claude', 'projects', path.join(fx.stateDir, 'chat').replace(/[^a-zA-Z0-9]/g, '-'));
+    assert.equal(fs.readdirSync(sessions).filter((f) => f.endsWith('.jsonl')).length, 1);
+    await m.js('document.getElementById("historyBtn").click()');
+    await until(() => m.js('return document.querySelectorAll("#list .open").length === 1'), 'history list', 3000);
+    await shot('4-historique');
+    await m.js('document.querySelector("#list .open").click()');
+    await until(async () => (await text()).includes('MIRABELLE'), 'conversation back', 3000);
+    await m.js('document.getElementById("model").value = "sonnet"');
+    const before = await m.js('return document.querySelectorAll(".claude").length');
+    await say('Sans utiliser d\'outil : quel était le mot du jour, en minuscules ?');
+    await until(() => m.js('return document.querySelectorAll(".claude").length > arguments[0] && !document.getElementById("send").hidden', [before]), 'reply after resume', 40000);
+    assert.match(await m.js('return [...document.querySelectorAll(".claude")].pop().textContent'), /mirabelle/);
+    console.log('ok   chat: resume from history with another model');
+    await m.js('document.getElementById("historyBtn").click(); document.querySelector("#list .delete").click()');
+    assert.equal(await m.js('return document.querySelectorAll("#list .open").length'), 1, 'one click must not delete');
+    await m.js('document.querySelector("#list .delete").click()');
+    await until(() => m.js('return document.querySelectorAll("#list .open").length === 0'), 'deleted', 3000);
+    await until(() => !fs.readdirSync(sessions).some((f) => f.endsWith('.jsonl')), 'session file deleted', 3000);
+    fs.rmSync(sessions, { recursive: true, force: true });
+    console.log('ok   chat: delete');
   } catch (e) { process.exitCode = 1; console.log('FAIL', e.message, '\n', await text().catch(() => '')); await shot('echec').catch(() => {}); } finally { fx.close(); server.close(); }
   setTimeout(() => process.exit(), 800);
 })().catch((e) => { console.error(e); process.exit(1); });

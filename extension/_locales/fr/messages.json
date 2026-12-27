@@ -1,24 +1,21 @@
 {
  "extName": {
-  "message": "Caude – Assistant IA et agent web"
+  "message": "Sidepaw – Assistant IA et agent web"
  },
  "extDescription": {
   "message": "Discute avec tes pages et laisse l'IA cliquer, remplir et déboguer dans tes onglets. Utilise ton propre Claude Code. Tu autorises chaque site."
  },
  "cmdSidebar": {
-  "message": "Ouvrir ou fermer le panneau Caude"
+  "message": "Ouvrir ou fermer le panneau Sidepaw"
  },
  "modelTitle": {
-  "message": "Modèle, pris en compte à la prochaine conversation"
+  "message": "Modèle"
  },
  "modelDefault": {
   "message": "Modèle par défaut"
  },
  "newChat": {
   "message": "Nouvelle conversation"
- },
- "newChatTitle": {
-  "message": "Efface la conversation et les autorisations"
  },
  "working": {
   "message": "Claude travaille…"
@@ -158,9 +155,6 @@
  "tool_login_fill": {
   "message": "Se connecte avec Bitwarden"
  },
- "restarted": {
-  "message": "Claude a redémarré : il a oublié ce qui précède."
- },
  "err_hostGone": {
   "message": "Le programme local s'est arrêté."
  },
@@ -266,5 +260,53 @@
  },
  "approveTitle": {
   "message": "Connexion demandée par Claude"
+ },
+ "history": {
+  "message": "Historique"
+ },
+ "searchChats": {
+  "message": "Chercher une conversation"
+ },
+ "emptyTitle": {
+  "message": "On fait quoi sur cette page ?"
+ },
+ "idea1": {
+  "message": "Résume cette page"
+ },
+ "idea2": {
+  "message": "Explique-moi cette page simplement"
+ },
+ "idea3": {
+  "message": "Cherche des erreurs dans la console"
+ },
+ "olderModels": {
+  "message": "Versions précédentes"
+ },
+ "today": {
+  "message": "Aujourd'hui"
+ },
+ "yesterday": {
+  "message": "Hier"
+ },
+ "delete": {
+  "message": "Supprimer"
+ },
+ "deleteConfirm": {
+  "message": "Supprimer ?"
+ },
+ "deleteAll": {
+  "message": "Supprimer toutes les conversations"
+ },
+ "deleteAllConfirm": {
+  "message": "Clique encore pour tout supprimer"
+ },
+ "noMatch": {
+  "message": "Aucune conversation trouvée."
+ },
+ "noHistory": {
+  "message": "Tes conversations apparaîtront ici."
+ },
+ "err_sessionLost": {
+  "message": "Claude n'a plus cette conversation en mémoire. Tu peux continuer, mais il ne saura pas ce qui a été dit plus haut."
  }
 }

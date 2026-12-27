@@ -2,37 +2,62 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Caude</title>
+  <meta name="viewport" content="width=device-width">
+  <title>Sidepaw</title>
   <link rel="stylesheet" href="sidebar.css">
 </head>
 <body>
   <header>
-    <span id="dot" class="dot"></span>
-    <select id="model" data-i18n-title="modelTitle">
-      <option value="" data-i18n="modelDefault"></option>
-      <option value="opus">Opus</option>
-      <option value="sonnet">Sonnet</option>
-      <option value="haiku">Haiku</option>
-    </select>
-    <button id="reset" data-i18n-title="newChatTitle" data-i18n="newChat"></button>
+    <button id="historyBtn" class="icon" data-i18n-title="history" data-i18n-aria-label="history" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <h1 id="title"></h1>
+    <button id="reset" class="icon" data-i18n-title="newChat" data-i18n-aria-label="newChat">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
   </header>
-  <main id="log" aria-live="polite"></main>
-  <p id="busy" class="note" hidden data-i18n="working"></p>
-  <section id="approval" hidden>
-    <p><b id="question"></b></p>
-    <p id="loginNote" class="note" data-i18n="loginNote"></p>
-    <div>
-      <button data-answer="once" class="primary" data-i18n="once"></button>
-      <button data-answer="always" id="always" data-i18n="always"></button>
-      <button data-answer="no" data-i18n="refuse"></button>
-    </div>
+
+  <p id="offline" hidden></p>
+
+  <section id="history" hidden>
+    <input id="search" type="search" data-i18n-placeholder="searchChats" data-i18n-aria-label="searchChats">
+    <div id="list"></div>
+    <button id="clearAll" class="quiet" data-i18n="deleteAll"></button>
   </section>
-  <form id="form">
-    <textarea id="text" rows="3" data-i18n-placeholder="placeholder"></textarea>
-    <label id="tabRow"><input type="checkbox" id="withTab" checked> <span id="tabName"></span></label>
-    <button id="send" class="primary" data-i18n="send"></button>
-    <button id="stop" type="button" hidden data-i18n="stop"></button>
-  </form>
+
+  <div id="chat">
+    <section id="empty">
+      <img src="../icons/icon.svg" alt="" width="64" height="64">
+      <h2 data-i18n="emptyTitle"></h2>
+      <p data-i18n="empty"></p>
+      <div id="ideas">
+        <button data-i18n="idea1"></button>
+        <button data-i18n="idea2"></button>
+        <button data-i18n="idea3"></button>
+      </div>
+    </section>
+    <main id="log" aria-live="polite" hidden></main>
+
+    <section id="approval" hidden>
+      <p><b id="question"></b></p>
+      <p id="loginNote" class="note" data-i18n="loginNote"></p>
+      <div>
+        <button data-answer="once" class="primary" data-i18n="once"></button>
+        <button data-answer="always" id="always" data-i18n="always"></button>
+        <button data-answer="no" data-i18n="refuse"></button>
+      </div>
+    </section>
+
+    <form id="form">
+      <textarea id="text" rows="1" data-i18n-placeholder="placeholder" data-i18n-aria-label="placeholder"></textarea>
+      <div id="bar">
+        <label id="tabRow"><input type="checkbox" id="withTab" checked><svg viewBox="0 0 24 24"><path d="M4 6.5h16v11H4zM4 10h16"/></svg><span id="tabName"></span></label>
+        <select id="model" data-i18n-title="modelTitle" data-i18n-aria-label="modelTitle"><option value="" data-i18n="modelDefault"></option></select>
+        <button id="send" class="round" data-i18n-title="send" data-i18n-aria-label="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        <button id="stop" class="round" type="button" hidden data-i18n-title="stop" data-i18n-aria-label="stop"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+      </div>
+    </form>
+  </div>
   <script src="../policy.js"></script>
   <script src="../i18n.js"></script>
   <script src="markdown.js"></script>

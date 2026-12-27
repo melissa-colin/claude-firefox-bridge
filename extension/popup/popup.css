@@ -1,4 +1,4 @@
-:root { color-scheme: light dark; --accent: #c96442; }
+:root { color-scheme: light dark; --accent: #ff9f45; --soft: light-dark(#626a6d, #aca6a2); accent-color: #e07b1f; }
 body { font: 13px/1.4 system-ui, sans-serif; width: 300px; margin: 0; padding: 12px 14px; }
 header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 h1 { font-size: 14px; margin: 0; }
@@ -7,17 +7,17 @@ h1 { font-size: 14px; margin: 0; }
 .dot.connected { background: #2e9d4f; }
 .dot.connecting { background: #d9a400; }
 .dot.error, .dot.not-installed { background: #d23c3c; }
-.detail { margin: 6px 0 0; color: GrayText; word-break: break-word; }
+.detail { margin: 6px 0 0; color: var(--soft); word-break: break-word; }
 .row { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; cursor: pointer; }
-.row small { color: GrayText; }
+.row small { color: var(--soft); }
 .tab { border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); padding: 8px 0 10px; }
 .tab p { margin: 0 0 8px; }
 button { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); background: transparent; color: inherit; cursor: pointer; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #12343b; font-weight: 600; }
 button:disabled { opacity: .5; cursor: default; }
 #reconnect { margin-top: 8px; }
 footer { margin-top: 4px; }
-a { color: var(--accent); }
+a { color: light-dark(#a34a00, var(--accent)); }
 textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font: 12px ui-monospace, monospace; }
 summary { cursor: pointer; }
 [hidden] { display: none !important; }

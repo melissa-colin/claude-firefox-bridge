@@ -1,10 +1,10 @@
-# Caude
+# Sidepaw
 
 <img src="extension/icons/icon.svg" alt="" width="96">
 
 An AI sidebar and browser agent for Firefox. It runs your own Claude Code. In English and French.
 
-Caude is an independent project. It is not made, endorsed or supported by Anthropic, Mozilla or Bitwarden.
+Sidepaw is an independent project. It is not made, endorsed or supported by Anthropic, Mozilla or Bitwarden.
 
 It is a fork of [pies/claude-firefox-bridge](https://github.com/pies/claude-firefox-bridge) by Michał T, which adds:
 

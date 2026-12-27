@@ -77,6 +77,8 @@ function onHostMessage(p, msg) {
     reconnectDelay = 2000;
     state.hostVersion = msg.version;
     setState('connected');
+    chatChanged();
+    p.postMessage({ type: 'chat', op: 'models' });
   } else if (msg.type === 'status' && msg.error) {
     setState('error', msg.error);
   } else if (msg.type === 'chat') {
@@ -134,9 +136,9 @@ async function markTab(id) {
   await browser.browserAction.setBadgeBackgroundColor({ tabId: id, color: '#c96442' }).catch(() => {});
 }
 
-const GROUP_TITLE = 'Caude';
+const GROUP_TITLE = 'Sidepaw';
 
-// A "Caude" group that is already open in the window, for example from before the extension restarted.
+// A "Sidepaw" group that is already open in the window, for example from before the extension restarted.
 async function findClaudeGroup(windowId) {
   if (!browser.tabGroups || !browser.tabGroups.query) return undefined;
   try {

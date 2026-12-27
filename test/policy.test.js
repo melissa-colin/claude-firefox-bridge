@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const P = require('../extension/policy.js');
-const { toEvents, claudeArgs } = require('../host/chat.js');
+const { toEvents, toModels, claudeArgs } = require('../host/chat.js');
 const { pressRealKey } = require('../host/keys.js');
 
 test('blocked sites match the domain and its subdomains only', () => {
@@ -32,10 +32,15 @@ test('secrets in URLs and logs are hidden', () => {
 });
 
 test('the chat has no built-in tools, and its events are parsed', () => {
-  const args = claudeArgs({ bridge: '/b.js', stateDir: '/s', model: 'haiku; rm' });
+  const args = claudeArgs({ bridge: '/b.js', stateDir: '/s', model: '--dangerous' });
   assert.equal(args[args.indexOf('--tools') + 1], '');
   assert.equal(args[args.indexOf('--setting-sources') + 1], '');
-  assert.ok(args.includes('--strict-mcp-config') && !args.includes('--model'));
+  assert.ok(args.includes('--strict-mcp-config') && !args.includes('--model') && !args.includes('--dangerous'));
+  const next = claudeArgs({ bridge: '/b.js', stateDir: '/s', model: 'claude-opus-4-8', session: 'x', resume: true });
+  assert.equal(next[next.indexOf('--model') + 1], 'claude-opus-4-8');
+  assert.equal(next[next.indexOf('--resume') + 1], 'x');
+  assert.deepEqual(toModels([{ value: 'default' }, { value: 'claude-opus-4-8', displayName: 'Opus 4.8', overflow: true }]), [{ value: 'claude-opus-4-8', name: 'Opus 4.8', description: '', old: true }]);
+  assert.equal(toEvents({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['No conversation found with session ID: x'] })[0].code, 'err_sessionLost');
   assert.deepEqual(toEvents({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'a' } } }), [{ kind: 'text', text: 'a' }]);
   assert.equal(toEvents({ type: 'assistant', message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__firefox__click', input: {} }] } })[0].name, 'click');
   assert.equal(toEvents({ type: 'result', subtype: 'error_during_execution', is_error: true })[0].error, null);

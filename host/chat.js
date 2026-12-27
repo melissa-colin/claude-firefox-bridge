@@ -8,7 +8,9 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const MODELS = new Set(['opus', 'sonnet', 'haiku']);
+const MODEL = /^[a-z0-9][a-z0-9.[\]_-]{0,79}$/i; // never something that looks like an option
+const SESSION = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const MODELS_TIMEOUT_MS = 20000;
 const STOP_GRACE_MS = 5000;
 
 const SYSTEM_PROMPT = `You are Claude, in a chat sidebar inside the user's Firefox. Reply in the user's language, briefly.
@@ -30,17 +32,19 @@ function findClaude(stateDir) {
   return candidates.find((c) => c && fs.existsSync(c)) || null;
 }
 
-function claudeArgs({ bridge, stateDir, model }) {
+function claudeArgs({ bridge, stateDir, model, session, resume }) {
   const mcp = { mcpServers: { firefox: {
     command: process.execPath, args: [bridge, 'mcp', '--chat'], env: { CLAUDE_FIREFOX_BRIDGE_DIR: stateDir },
   } } };
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--tools', '', '--strict-mcp-config', '--mcp-config', JSON.stringify(mcp), '--allowedTools', 'mcp__firefox',
-    '--permission-mode', 'dontAsk', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
+    '--permission-mode', 'dontAsk', '--setting-sources', '', '--disable-slash-commands',
     '--system-prompt', SYSTEM_PROMPT,
   ];
-  if (MODELS.has(model)) args.push('--model', model);
+  if (MODEL.test(model || '')) args.push('--model', model);
+  if (session) args.push(resume ? '--resume' : '--session-id', session);
+  else args.push('--no-session-persistence');
   return args;
 }
 
@@ -61,25 +65,66 @@ function toEvents(msg) {
     return msg.message.content.filter((b) => b.type === 'tool_result').map((b) => ({ kind: 'toolDone', id: b.tool_use_id, error: !!b.is_error }));
   }
   if (msg.type === 'result') {
+    if ((msg.errors || []).some((e) => /No conversation found/i.test(e))) return [{ kind: 'done', code: 'err_sessionLost' }];
     const failed = msg.is_error && msg.subtype !== 'error_during_execution';
     return [{ kind: 'done', error: failed ? String(msg.result || (msg.errors || []).join('\n') || msg.subtype).slice(0, 2000) : null }];
   }
   return [];
 }
 
+// The models of the user's Claude Code, as its own /model menu lists them.
+function toModels(list) {
+  return list.filter((m) => m.value !== 'default' && MODEL.test(m.value)).map((m) => ({
+    value: m.value, name: String(m.displayName || m.value), description: String(m.description || ''), old: !!m.overflow,
+  }));
+}
+
 class Chat {
   constructor({ bridge, stateDir, emit }) {
-    Object.assign(this, { bridge, stateDir, emit, proc: null, busy: false, stopTimer: null });
+    Object.assign(this, { bridge, stateDir, emit, proc: null, busy: false, stopTimer: null, session: null, model: null });
   }
 
-  start(model) {
+  // Where Claude Code runs, and so where it files its sessions.
+  cwd() { return path.join(this.stateDir, 'chat'); }
+
+  spawnClaude(options) {
     const bin = findClaude(this.stateDir);
     if (!bin) throw Object.assign(new Error('Claude Code was not found. Run node host/install.js again.'), { chatCode: 'err_claudeNotFound' });
-    const cwd = path.join(this.stateDir, 'chat');
+    const cwd = this.cwd();
     fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
     const env = { ...process.env, PATH: [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter) };
-    const proc = spawn(bin, claudeArgs({ bridge: this.bridge, stateDir: this.stateDir, model }), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-    this.proc = proc;
+    return spawn(bin, claudeArgs({ bridge: this.bridge, stateDir: this.stateDir, ...options }), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  }
+
+  models() {
+    const proc = this.spawnClaude({});
+    const timer = setTimeout(() => proc.kill(), MODELS_TIMEOUT_MS);
+    let buf = '';
+    proc.on('error', () => {});
+    proc.on('exit', () => clearTimeout(timer));
+    proc.stdin.on('error', () => {});
+    proc.stderr.resume();
+    proc.stdout.setEncoding('utf8');
+    proc.stdout.on('data', (chunk) => {
+      buf += chunk;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        let msg = null;
+        try { msg = JSON.parse(buf.slice(0, i)); } catch { /* not JSON */ }
+        buf = buf.slice(i + 1);
+        const list = msg && msg.type === 'control_response' && msg.response && msg.response.response && msg.response.response.models;
+        if (!Array.isArray(list)) continue;
+        this.emit({ kind: 'models', models: toModels(list) });
+        proc.kill();
+      }
+    });
+    proc.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } }) + '\n');
+  }
+
+  start({ model, session, resume }) {
+    const proc = this.spawnClaude({ model, session, resume });
+    Object.assign(this, { proc, session, model });
+    const emit = (e) => this.emit({ ...e, session });
     let stderr = '';
     let buf = '';
     proc.stderr.on('data', (c) => { stderr = (stderr + c).slice(-2000); });
@@ -94,9 +139,10 @@ class Chat {
         let msg;
         try { msg = JSON.parse(line); } catch { continue; }
         if (this.proc !== proc) return;
+        if (msg.type === 'system' && msg.subtype === 'init') emit({ kind: 'started' });
         for (const e of toEvents(msg)) {
           if (e.kind === 'done') { this.busy = false; clearTimeout(this.stopTimer); }
-          this.emit(e);
+          emit(e);
         }
       }
     });
@@ -104,15 +150,18 @@ class Chat {
       if (this.proc !== proc) return;
       this.proc = null;
       clearTimeout(this.stopTimer);
-      if (this.busy) { this.busy = false; this.emit({ kind: 'done', error: text, ended: true }); }
+      if (this.busy) { this.busy = false; emit({ kind: 'done', error: text }); }
     };
     proc.on('error', (e) => ended(e.message));
     proc.on('exit', (code) => ended(stderr.trim() || `Claude Code stopped (code ${code}).`));
   }
 
-  send(text, model) {
+  send({ text, model, session, resume }) {
+    if (!SESSION.test(session)) throw new Error('Bad session id.');
     if (this.busy) throw Object.assign(new Error('Claude is already answering.'), { chatCode: 'err_busy' });
-    if (!this.proc) this.start(model);
+    // Another conversation or model: a new process, which reads the session again.
+    if (this.proc && (this.session !== session || this.model !== model)) this.reset();
+    if (!this.proc) this.start({ model, session, resume });
     this.busy = true;
     this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: String(text) }] } });
   }
@@ -127,6 +176,17 @@ class Chat {
     this.stopTimer = setTimeout(() => proc.kill(), STOP_GRACE_MS);
   }
 
+  // Deletes what Claude Code keeps of conversations the user deleted. Only this chat's own sessions.
+  forget(sessions) {
+    if (sessions.includes(this.session)) this.reset();
+    const config = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+    const dir = path.join(config, 'projects', this.cwd().replace(/[^a-zA-Z0-9]/g, '-'));
+    for (const id of sessions.filter((s) => SESSION.test(s))) {
+      fs.rmSync(path.join(dir, `${id}.jsonl`), { force: true });
+      fs.rmSync(path.join(dir, id), { recursive: true, force: true });
+    }
+  }
+
   reset() {
     clearTimeout(this.stopTimer);
     const proc = this.proc;
@@ -136,4 +196,4 @@ class Chat {
   }
 }
 
-module.exports = { Chat, findClaude, claudeArgs, toEvents };
+module.exports = { Chat, findClaude, claudeArgs, toEvents, toModels };

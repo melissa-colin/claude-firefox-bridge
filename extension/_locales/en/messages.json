@@ -1,24 +1,21 @@
 {
  "extName": {
-  "message": "Caude – AI Sidebar & Browser Agent"
+  "message": "Sidepaw – AI Sidebar & Browser Agent"
  },
  "extDescription": {
   "message": "Chat with any page and let AI click, fill in forms and debug for you, in your own tabs. Runs your own Claude Code. You approve each site."
  },
  "cmdSidebar": {
-  "message": "Open or close the Caude sidebar"
+  "message": "Open or close the Sidepaw sidebar"
  },
  "modelTitle": {
-  "message": "Model, used from the next conversation"
+  "message": "Model"
  },
  "modelDefault": {
   "message": "Default model"
  },
  "newChat": {
   "message": "New conversation"
- },
- "newChatTitle": {
-  "message": "Clears the conversation and the permissions"
  },
  "working": {
   "message": "Claude is working…"
@@ -158,9 +155,6 @@
  "tool_login_fill": {
   "message": "Signs in with Bitwarden"
  },
- "restarted": {
-  "message": "Claude restarted: it no longer remembers the messages above."
- },
  "err_hostGone": {
   "message": "The local program stopped."
  },
@@ -266,5 +260,53 @@
  },
  "approveTitle": {
   "message": "Sign-in requested by Claude"
+ },
+ "history": {
+  "message": "History"
+ },
+ "searchChats": {
+  "message": "Search conversations"
+ },
+ "emptyTitle": {
+  "message": "What shall we do on this page?"
+ },
+ "idea1": {
+  "message": "Summarize this page"
+ },
+ "idea2": {
+  "message": "Explain this page in simple words"
+ },
+ "idea3": {
+  "message": "Check the console for errors"
+ },
+ "olderModels": {
+  "message": "Older versions"
+ },
+ "today": {
+  "message": "Today"
+ },
+ "yesterday": {
+  "message": "Yesterday"
+ },
+ "delete": {
+  "message": "Delete"
+ },
+ "deleteConfirm": {
+  "message": "Delete?"
+ },
+ "deleteAll": {
+  "message": "Delete all conversations"
+ },
+ "deleteAllConfirm": {
+  "message": "Click again to delete everything"
+ },
+ "noMatch": {
+  "message": "No conversation found."
+ },
+ "noHistory": {
+  "message": "Your conversations will appear here."
+ },
+ "err_sessionLost": {
+  "message": "Claude no longer has its memory of this conversation. You can go on, but it will not know what was said above."
  }
 }

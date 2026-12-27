@@ -18,7 +18,17 @@ function connect() {
     if (m.history) { history = m.history; renderHistory(); }
     if (m.external) { external = m.external; renderHistory(); renderFolders(); }
     if (m.notice) showNotice(m.notice);
-    if (m.returned) { $('text').value = [$('text').value.trim(), m.returned].filter(Boolean).join('\n\n'); grow(); }
+    if (m.returned) {
+      $('text').value = [$('text').value.trim(), m.returned.text].filter(Boolean).join('\n\n');
+      attached.push(...m.returned.files);
+      renderAttached();
+      grow();
+    }
+    if (m.file) {
+      const waiting = wantedFiles.get(m.file.id);
+      wantedFiles.delete(m.file.id);
+      if (waiting) m.file.data === undefined ? waiting.reject(new Error('gone')) : waiting.resolve(m.file.data);
+    }
     if (m.models) renderModels(m.models);
     if (m.view) { view = m.view; render(); }
   });
@@ -50,7 +60,116 @@ function copyButton(text) {
   return b;
 }
 
+// ---------------------------------------------------------------------------
+// Files: attached by the user, or given by Claude
+// ---------------------------------------------------------------------------
+
+const MAX_ATTACHED = 10;
+const attached = []; // { name, kind, mime, data, thumb }, or { name, loading: true }
+const wantedFiles = new Map(); // id -> { resolve, reject, promise }
+let sendWhenRead = false;
+
+async function attach(list) {
+  for (const file of list) {
+    if (attached.length >= MAX_ATTACHED) { showNotice({ text: t('err_fileMany', String(MAX_ATTACHED)) }); break; }
+    const slot = { name: file.name, loading: true };
+    attached.push(slot);
+    readAttachment(file).then(
+      (read) => { if (attached.includes(slot)) attached[attached.indexOf(slot)] = read; },
+      (e) => {
+        if (attached.includes(slot)) attached.splice(attached.indexOf(slot), 1);
+        sendWhenRead = false;
+        showNotice({ text: t(e.code || 'err_fileType', file.name) });
+      }
+    ).then(() => {
+      renderAttached();
+      if (sendWhenRead && !attached.some((f) => f.loading)) submit();
+    });
+  }
+  renderAttached();
+}
+
+function fileChip({ name, thumb, loading }) {
+  const chip = make('span', loading ? 'chip loading' : 'chip');
+  if (thumb) { const img = make('img'); img.src = thumb; img.alt = ''; chip.append(img); }
+  chip.append(make('span', '', name));
+  chip.title = name;
+  return chip;
+}
+
+function renderAttached() {
+  $('attached').hidden = !attached.length;
+  $('attached').replaceChildren(...attached.map((f) => {
+    const row = make('li');
+    const del = make('button', '', '×');
+    del.type = 'button';
+    del.title = t('unqueue');
+    del.setAttribute('aria-label', `${t('unqueue')} : ${f.name}`);
+    del.addEventListener('click', () => { attached.splice(attached.indexOf(f), 1); renderAttached(); $('text').focus(); });
+    row.append(fileChip(f), del);
+    return row;
+  }));
+  showSend();
+}
+
+function fetchFile(id) {
+  if (!wantedFiles.has(id)) {
+    const waiting = {};
+    waiting.promise = new Promise((resolve, reject) => Object.assign(waiting, { resolve, reject }));
+    wantedFiles.set(id, waiting);
+    port.postMessage({ op: 'file', id });
+  }
+  return wantedFiles.get(id).promise;
+}
+
+const toBlob = (base64, type) => new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type });
+const PREVIEWS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
+
+function sizeOf(bytes) {
+  const [n, unit] = bytes < 1000 ? [bytes, 'byte'] : bytes < 1e6 ? [bytes / 1000, 'kilobyte'] : [bytes / 1e6, 'megabyte'];
+  return new Intl.NumberFormat(browser.i18n.getUILanguage(), { style: 'unit', unit, maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
+}
+
+function drawFile({ id, name, size }) {
+  const el = make('div', 'file');
+  const type = PREVIEWS[name.split('.').pop().toLowerCase()];
+  if (type && size < 5e6) {
+    const img = make('img'); // an image element runs no script, also for SVG
+    img.alt = name;
+    fetchFile(id).then((data) => {
+      img.src = URL.createObjectURL(toBlob(data, type));
+      img.addEventListener('load', () => URL.revokeObjectURL(img.src), { once: true });
+    }, () => img.remove());
+    el.append(img);
+  }
+  const label = make('span', 'name', name);
+  label.title = name;
+  label.append(make('small', '', sizeOf(size)));
+  const save = make('button', 'save', t('download'));
+  save.type = 'button';
+  save.addEventListener('click', async () => {
+    let data;
+    try { data = await fetchFile(id); } catch { showNotice({ text: t('err_fileGone') }); return; }
+    const a = make('a');
+    a.href = URL.createObjectURL(toBlob(data, 'application/octet-stream'));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  });
+  el.append(label, save);
+  if (/\.html?$/i.test(name)) {
+    const pdf = make('button', 'save', 'PDF');
+    pdf.type = 'button';
+    pdf.title = t('savePdf');
+    pdf.addEventListener('click', () => browser.tabs.create({ url: `/print/print.html#${id}/${encodeURIComponent(name)}`, windowId }));
+    save.className = 'save second';
+    el.append(pdf);
+  }
+  return el;
+}
+
 function draw(item) {
+  if (item.role === 'file') return drawFile(item);
   if (item.role === 'claude') {
     const el = make('div', 'claude');
     renderMarkdown(el, item.text);
@@ -58,8 +177,9 @@ function draw(item) {
     return el;
   }
   if (item.role === 'user') {
-    const el = make('div', 'user', item.text);
-    el.append(copyButton(item.text));
+    const el = make('div', 'user');
+    if (item.files) { const row = make('div', 'chips'); row.append(...item.files.map(fileChip)); el.append(row); }
+    if (item.text) el.append(item.text, copyButton(item.text));
     return el;
   }
   if (item.role === 'tool') {
@@ -154,7 +274,7 @@ function renderCourse() {
   const ideas = document.querySelectorAll('#ideas button');
   ideas.forEach((b, i) => { b.textContent = t(`${on ? 'courseIdea' : 'idea'}${i + 1}`); });
   $('folderRow').hidden = on;
-  $('tabRow').hidden = on;
+  $('tabRow').hidden = window.parent !== window;
   $('courses').hidden = on && window.parent !== window;
   document.querySelector('#empty h2').textContent = t(on ? 'courseEmptyTitle' : 'emptyTitle');
   document.querySelector('#empty p').textContent = t(on ? 'courseEmpty' : 'empty');
@@ -195,21 +315,24 @@ async function showTab() {
   $('tabRow').title = usable ? t('shareHost', host) : '';
 }
 
-function send(text) {
-  if (!text.trim()) return;
-  port.postMessage({ op: 'send', text: text.trim(), model: $('model').value, windowId, withTab: $('withTab').checked && !$('withTab').disabled && !view.course });
+function send(text, files = []) {
+  if (!text.trim() && !files.length) return;
+  port.postMessage({ op: 'send', text: text.trim(), files, model: $('model').value, windowId, withTab: $('withTab').checked && !$('withTab').disabled && window.parent === window });
   $('log').scrollTop = $('log').scrollHeight;
 }
 
 function submit() {
-  send($('text').value);
+  sendWhenRead = attached.some((f) => f.loading);
+  if (sendWhenRead) return;
+  send($('text').value, attached.splice(0));
+  renderAttached();
   $('text').value = '';
   grow();
 }
 
 // During a reply, a message can be sent too: it waits for its turn.
 function showSend() {
-  $('send').hidden = view.busy && !$('text').value.trim();
+  $('send').hidden = view.busy && !$('text').value.trim() && !attached.length;
   const label = t(view.busy ? 'sendLater' : 'send');
   $('send').title = label;
   $('send').setAttribute('aria-label', label);
@@ -317,6 +440,20 @@ function renderHistory() {
 
 $('form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
 $('text').addEventListener('input', grow);
+$('attach').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', () => { attach([...$('fileInput').files]); $('fileInput').value = ''; $('text').focus(); });
+$('text').addEventListener('paste', (e) => {
+  if (!e.clipboardData.files.length || e.clipboardData.getData('text/plain')) return; // Word also adds a picture of the text
+  e.preventDefault();
+  attach([...e.clipboardData.files]);
+});
+const hasFiles = (e) => e.dataTransfer && e.dataTransfer.types.includes('Files');
+document.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+document.addEventListener('drop', (e) => {
+  document.body.classList.remove('dropping');
+  if (hasFiles(e)) { e.preventDefault(); showHistory(false); attach([...e.dataTransfer.files]); }
+});
 $('text').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
 });

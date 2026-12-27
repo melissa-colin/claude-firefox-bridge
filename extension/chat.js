@@ -35,7 +35,7 @@ function chatChanged() {
 function chatState() {
   return {
     id: chat.id, title: chat.title, items: chat.items, busy: chat.busy, status: state.status, error: state.error,
-    folder: chat.folder, course: chat.course, queue: queue.map(({ id, text }) => ({ id, text })),
+    folder: chat.folder, course: chat.course, queue: queue.map(({ id, text, files }) => ({ id, text: [text, ...files.map((f) => f.name)].filter(Boolean).join(' · ') })),
     approval: chat.approval && {
       site: chat.approval.site, action: chat.approval.action, login: chat.approval.login, tool: chat.approval.tool,
     },
@@ -70,9 +70,11 @@ function saveConversation() {
 
 async function forget(ids) {
   const keys = ids.map((id) => `conversation:${id}`);
-  const sessions = Object.values(await browser.storage.local.get(keys)).flatMap((c) => migrate(c).sessions);
+  const saved = Object.values(await browser.storage.local.get(keys)).map(migrate);
+  const sessions = saved.flatMap((c) => c.sessions);
+  const files = saved.flatMap((c) => c.items.filter((i) => i.role === 'file').map((i) => i.id));
   await browser.storage.local.remove(keys);
-  if (port && sessions.length) port.postMessage({ type: 'chat', op: 'forget', sessions });
+  if (port && (sessions.length || files.length)) port.postMessage({ type: 'chat', op: 'forget', sessions, files });
 }
 
 // Version 0.5.0 used one id for the conversation and its session.
@@ -180,19 +182,28 @@ function chatHostGone() {
 
 // What Claude is told about the page, or the slide, on screen when the message is written.
 async function screenPrefix({ windowId, withTab }) {
-  const course = coursePrefix();
-  if (!withTab) return course;
+  const course = wantedCourse ? coursePrefix() : ''; // only while the course is on screen
+  if (!withTab) return course; // in the course page, or the user unticked the tab
   const [tab] = await browser.tabs.query({ active: true, windowId });
   if (!tab || !/^https?:/.test(tab.url) || isBlocked(tab.url)) return course;
   await addClaudeTab(tab);
   // Only the site name: the title is written by the page, so it stays out of the user's message.
-  return `[Firefox: active tab tabId=${tab.id} on ${Policy.hostOf(tab.url)}]\n${course}`;
+  return `[Firefox: active tab tabId=${tab.id} on ${Policy.hostOf(tab.url)}]\n`;
+}
+
+function hostHasFiles() {
+  const [major, minor] = String(state.hostVersion || '0.9').split('.').map(Number);
+  return major > 0 || minor >= 9;
 }
 
 // Sent now, or after the reply in progress.
-function writeChat({ text, model, windowId, withTab }, from) {
-  if (!String(text || '').trim()) return;
-  const message = { id: crypto.randomUUID(), text, model, prefix: screenPrefix({ windowId, withTab }), from };
+function writeChat({ text = '', files = [], model, windowId, withTab }, from) { // next to another page, that page counts, not the slide
+  if (!text.trim() && !files.length) return;
+  if (files.length && !hostHasFiles()) { // the extension was updated, not the program
+    from.postMessage({ returned: { text, files }, notice: { code: 'err_hostOld' } });
+    return;
+  }
+  const message = { id: crypto.randomUUID(), text, files, model, prefix: screenPrefix({ windowId, withTab }), from };
   message.prefix.catch(() => {}); // seen when it is sent
   if (!chat.busy) { sendChat(message); return; }
   queue.push(message);
@@ -203,15 +214,16 @@ function writeChat({ text, model, windowId, withTab }, from) {
 function returnQueue() {
   const waiting = queue;
   queue = [];
-  for (const { text, from } of waiting) {
+  for (const { text, files, from } of waiting) {
     const to = sidebars.has(from) ? from : [...sidebars][0];
-    if (to) to.postMessage({ returned: text });
+    if (to) to.postMessage({ returned: { text, files } });
   }
 }
 
-async function sendChat({ text, model, prefix: screen }) {
-  chat.items.push({ role: 'user', text });
-  if (!chat.title) chat.title = Policy.clip(text.replace(/\s+/g, ' ').trim(), 80);
+async function sendChat({ text, files, model, prefix: screen }) {
+  // The files themselves are kept by Claude Code, with its session.
+  chat.items.push({ role: 'user', text, ...(files.length && { files: files.map(({ name, thumb }) => ({ name, thumb })) }) });
+  if (!chat.title) chat.title = Policy.clip((text || files[0].name).replace(/\s+/g, ' ').trim(), 80);
   if (!port || state.status !== 'connected') {
     onChatEvent({ kind: 'done', code: 'err_noHost' });
     return;
@@ -228,7 +240,7 @@ async function sendChat({ text, model, prefix: screen }) {
   const place = course ? `course:${course}` : folder;
   const same = session && session.folder === place;
   current = { id: same ? session.id : crypto.randomUUID(), folder: place };
-  port.postMessage({ type: 'chat', op: 'send', text: prefix + text, model, session: current.id, from: session ? session.id : chat.from, folder, course });
+  port.postMessage({ type: 'chat', op: 'send', text: prefix + text, files: files.map(({ name, kind, mime, data }) => ({ name, kind, mime, data })), model, session: current.id, from: session ? session.id : chat.from, folder, course });
 }
 
 function setFolder(folder) {
@@ -263,7 +275,9 @@ browser.runtime.onConnect.addListener((p) => {
       answerApproval('no');
       if (port) port.postMessage({ type: 'chat', op: 'stop' });
     } else if (msg.op === 'reset') switchTo({ ...newConversation(), course: msg.inCourse && courseNow ? courseNow.slug : null });
-    else if (msg.op === 'courses') openCoursePage();
+    else if (msg.op === 'file') {
+      askCourse('file', { id: msg.id }).then(({ data }) => p.postMessage({ file: { id: msg.id, data } }), () => p.postMessage({ file: { id: msg.id } })).catch(() => {});
+    } else if (msg.op === 'courses') openCoursePage();
     else if (msg.op === 'open') openConversation(msg.id);
     else if (msg.op === 'folder' && !msg.folder) setFolder(null);
     else if (msg.op === 'folder' && port) port.postMessage({ type: 'chat', op: 'chooseFolder', folder: msg.folder });

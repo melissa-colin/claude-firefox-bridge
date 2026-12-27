@@ -22,6 +22,7 @@ const VERSION = require('../package.json').version;
 const { Chat } = require('./chat');
 const { pressRealKey } = require('./keys');
 const courses = require('./courses');
+const files = require('./files');
 
 const PROJECT_URL = 'https://github.com/melissa-colin/claude-firefox-bridge';
 const REQUEST_TIMEOUT_MS = 90_000;
@@ -117,7 +118,7 @@ function runNativeHost() {
       if (msg.op === 'send') chat.send(msg);
       else if (msg.op === 'stop') chat.stop();
       else if (msg.op === 'reset') chat.reset();
-      else if (msg.op === 'forget') chat.forget(msg.sessions);
+      else if (msg.op === 'forget') chat.forget(msg.sessions, msg.files);
       else if (msg.op === 'models') chat.models();
       else if (msg.op === 'answer') chat.answer(msg);
       else if (msg.op === 'sessions') chat.sessions();
@@ -132,7 +133,8 @@ function runNativeHost() {
   function onExtensionMessage(msg) {
     if (msg && msg.type === 'chat') { onChatCommand(msg); return; }
     if (msg && msg.type === 'course') {
-      courses.answer(msg.op, msg.args || {}, path.join(stateDir(), 'slides')).then(
+      const args = msg.args || {};
+      (msg.op === 'file' ? files.read(args, stateDir()) : courses.answer(msg.op, args, path.join(stateDir(), 'slides'))).then(
         (result) => {
           const json = JSON.stringify(result);
           const SIZE = 300000; // characters: at most 900 KB of UTF-8
@@ -446,8 +448,19 @@ const TOOLS = [
   },
 ];
 
-// Only for the sidebar chat, next to a course.
+// Only for the sidebar chat.
 const CHAT_TOOLS = [{
+  name: 'give_file',
+  description: 'Give the user a file: a card with a download button appears in the chat. Write a text file with name and content, or give a file of the open folder with path.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'File name with its extension, for example "notes.md" or "budget.csv".' },
+      content: { type: 'string', description: 'The whole text of the file.' },
+      path: { type: 'string', description: 'A file that already exists in the open folder, instead of content.' },
+    },
+  },
+}, { // next to a course
   name: 'answer_graded',
   description: 'Say whether the user\'s answer to the pending course question is right. Call it before you reply. With "right", the voice goes on by itself after your reply.',
   inputSchema: {
@@ -532,6 +545,7 @@ const PREPARE = {
     const { path: file, ...rest } = args;
     return { ...rest, file: readAllowedFile(file) };
   },
+  give_file: (args) => files.give(args, { stateDir: stateDir(), folder: process.env.SIDEPAW_FOLDER || null }),
 };
 
 const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];

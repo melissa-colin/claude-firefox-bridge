@@ -29,6 +29,36 @@
  "unqueue": {
   "message": "Retirer"
  },
+ "attach": {
+  "message": "Joindre des fichiers"
+ },
+ "download": {
+  "message": "Télécharger"
+ },
+ "tool_give_file": {
+  "message": "Prépare un fichier"
+ },
+ "err_fileType": {
+  "message": "Claude ne sait pas lire ce type de fichier : $1. Les images, PDF, Word, Excel, PowerPoint et fichiers texte marchent."
+ },
+ "err_fileBig": {
+  "message": "Ce fichier est trop gros : $1"
+ },
+ "err_fileEmpty": {
+  "message": "Aucun texte trouvé dans $1"
+ },
+ "err_fileMany": {
+  "message": "$1 fichiers au maximum par message."
+ },
+ "err_fileGone": {
+  "message": "Ce fichier n'est plus sur l'ordinateur."
+ },
+ "err_hostOld": {
+  "message": "Pour joindre des fichiers, mets aussi à jour le programme Sidepaw : dans son dossier, lance git pull puis node host/install.js, et redémarre Firefox."
+ },
+ "savePdf": {
+  "message": "Enregistrer en PDF"
+ },
  "newChat": {
   "message": "Nouvelle conversation"
  },

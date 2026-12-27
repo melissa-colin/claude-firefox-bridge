@@ -31,6 +31,9 @@ Press `Alt+Shift+K`, or click the Sidepaw button. Try *"Summarize this page"*, *
 
 - Choose any model of your Claude Code, even in the middle of a conversation.
 - Find your past conversations, and those of Claude Code on this computer. Sidepaw goes on with a copy: the original is not changed.
+- Attach images, PDF, Word, Excel, PowerPoint or text files: use the paper clip, drop them, or paste a picture.
+- Ask for a file (*"make me a table of this"*, *"a one-page PDF plan"*): it appears in the chat, with buttons to download it or save it as a PDF.
+- Write your next message during a reply: it is sent when the reply ends.
 - To work on files, choose a folder above the text box. Claude can then read it, and asks before each command and each change.
 
 ### Follow a course

@@ -67,8 +67,11 @@
         <select id="folder" data-i18n-aria-label="folderLabel"></select>
       </label>
       <p id="folderNote" class="note" data-i18n="folderNote" hidden></p>
+      <ul id="attached" hidden></ul>
       <textarea id="text" rows="1" data-i18n-placeholder="placeholder" data-i18n-aria-label="placeholder"></textarea>
       <div id="bar">
+        <button id="attach" class="icon" type="button" data-i18n-title="attach" data-i18n-aria-label="attach"><svg viewBox="0 0 24 24"><path d="M20 11.5l-8.3 8.3a5.2 5.2 0 0 1-7.4-7.4L13 3.8a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.75 1.75 0 0 1-2.5-2.5l7.7-7.6"/></svg></button>
+        <input id="fileInput" type="file" multiple hidden>
         <label id="tabRow"><input type="checkbox" id="withTab" checked><svg viewBox="0 0 24 24"><path d="M4 6.5h16v11H4zM4 10h16"/></svg><span id="tabName"></span></label>
         <select id="model" data-i18n-title="modelTitle" data-i18n-aria-label="modelTitle"><option value="" data-i18n="modelDefault"></option></select>
         <button id="send" class="round" data-i18n-title="send" data-i18n-aria-label="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
@@ -79,6 +82,7 @@
   <script src="../policy.js"></script>
   <script src="../i18n.js"></script>
   <script src="markdown.js"></script>
+  <script src="attach.js"></script>
   <script src="sidebar.js"></script>
 </body>
 </html>

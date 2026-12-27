@@ -29,6 +29,36 @@
  "unqueue": {
   "message": "Remove"
  },
+ "attach": {
+  "message": "Attach files"
+ },
+ "download": {
+  "message": "Download"
+ },
+ "tool_give_file": {
+  "message": "Prepares a file"
+ },
+ "err_fileType": {
+  "message": "Claude cannot read this kind of file: $1. Images, PDF, Word, Excel, PowerPoint and text files work."
+ },
+ "err_fileBig": {
+  "message": "This file is too large: $1"
+ },
+ "err_fileEmpty": {
+  "message": "No text was found in $1"
+ },
+ "err_fileMany": {
+  "message": "At most $1 files per message."
+ },
+ "err_fileGone": {
+  "message": "This file is no longer on the computer."
+ },
+ "err_hostOld": {
+  "message": "To attach files, update the Sidepaw program too: in its folder, run git pull, then node host/install.js, and restart Firefox."
+ },
+ "savePdf": {
+  "message": "Save as PDF"
+ },
  "newChat": {
   "message": "New conversation"
  },

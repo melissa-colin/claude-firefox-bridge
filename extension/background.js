@@ -445,6 +445,13 @@ const handlers = {
 
   login_fill: loginFill,
 
+  give_file({ id, name, size }, source) {
+    if (source !== 'chat' || !chat.busy) throw new Error('Only for the chat.');
+    chat.items.push({ role: 'file', id, name, size });
+    chatChanged();
+    return 'The user sees the file, with a download button.';
+  },
+
   answer_graded(args, source) {
     if (source !== 'chat') throw new Error('Only for the chat.');
     return answerGraded(args);
@@ -492,6 +499,7 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
     return undefined;
   }
   if (sender.id === browser.runtime.id && String(sender.url).startsWith(browser.runtime.getURL('approve/'))) return onApproveWindow(msg);
+  if (sender.id === browser.runtime.id && String(sender.url).startsWith(browser.runtime.getURL('print/')) && msg.cmd === 'readFile') return askCourse('file', { id: msg.id });
   // Only our own popup may talk to the background page. Content scripts
   // answer requests but never send commands.
   if (sender.id !== browser.runtime.id || !['popup/', 'welcome/'].some((p) => String(sender.url).startsWith(browser.runtime.getURL(p)))) return undefined;

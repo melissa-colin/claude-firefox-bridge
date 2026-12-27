@@ -271,9 +271,11 @@ function pdf(n) {
     await m.openExtensionPage('sidebar/sidebar.html');
     const side = await m.cmd('WebDriver:GetWindowHandle');
     await until(async () => await about() === 'true', 'the sidebar shows the last conversation', 5000);
+    assert.equal(await visible('tabRow'), true, 'Claude can be told about the page, also in the conversation of a course');
     await click('reset');
     await until(async () => await about() === 'false', 'a new conversation in the sidebar is not about the course', 3000);
     assert.equal(await visible('tabRow'), true);
+    assert.equal(await visible('withTab'), true);
     await show('course.html');
     await m.cmd('WebDriver:SwitchToWindow', { handle: page });
     await until(() => chat('return d.body.dataset.course === "true" && d.body.textContent.includes("MIRTILLE-42")'), 'the course takes its conversation back', 5000);

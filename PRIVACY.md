@@ -21,7 +21,7 @@ The extension sends this data only to the bridge program on your own computer. T
 
 ## What is stored
 
-The extension stores its settings in Firefox: the switches of the popup, the blocked sites, the chat model and your conversations (up to 200). Claude Code also keeps its own copy of each conversation on your computer, with the pages and screenshots it read, so that you can go on later. Deleting a conversation in the sidebar deletes both. The sidebar also reads the conversations of Claude Code on your computer, to list them. They are never changed or deleted. If you pick a folder, Claude can read its files, and what it reads is sent to Anthropic like the pages. The course page reads the courses of your course folder, remembers where you stopped, and only sends the text of a course to ElevenReader when you click to add it. Console and network logs stay in memory.
+The extension stores its settings in Firefox: the switches of the popup, the blocked sites, the chat model and your conversations (up to 200). Claude Code also keeps its own copy of each conversation on your computer, with the pages and screenshots it read, so that you can go on later. It includes the files you attach. The files that Claude gives you are kept in the bridge program's folder. Deleting a conversation in the sidebar deletes all of this. The sidebar also reads the conversations of Claude Code on your computer, to list them. They are never changed or deleted. If you pick a folder, Claude can read its files, and what it reads is sent to Anthropic like the pages. The course page reads the courses of your course folder, remembers where you stopped, and only sends the text of a course to ElevenReader when you click to add it. Console and network logs stay in memory.
 
 ## Contact
 

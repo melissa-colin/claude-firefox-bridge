@@ -308,5 +308,73 @@
  },
  "err_sessionLost": {
   "message": "Claude no longer has its memory of this conversation. You can go on, but it will not know what was said above."
+ },
+ "folderLabel": {
+  "message": "Folder Claude can use"
+ },
+ "noFiles": {
+  "message": "No files or terminal"
+ },
+ "otherFolder": {
+  "message": "Choose a folder…"
+ },
+ "folderNote": {
+  "message": "Claude can read this folder. It asks before each command and each change."
+ },
+ "alwaysEdits": {
+  "message": "All changes, in this conversation"
+ },
+ "ask_Bash": {
+  "message": "Run this command on your computer?"
+ },
+ "ask_Write": {
+  "message": "Write this file?"
+ },
+ "ask_Edit": {
+  "message": "Change this file?"
+ },
+ "ask_Read": {
+  "message": "Read this file, outside the folder?"
+ },
+ "ask_other": {
+  "message": "Allow Claude to use $TOOL$?",
+  "placeholders": {
+   "tool": {
+    "content": "$1"
+   }
+  }
+ },
+ "tool_Bash": {
+  "message": "Command"
+ },
+ "tool_Read": {
+  "message": "Reads"
+ },
+ "tool_Edit": {
+  "message": "Changes"
+ },
+ "tool_Write": {
+  "message": "Writes"
+ },
+ "tool_Grep": {
+  "message": "Searches"
+ },
+ "tool_Glob": {
+  "message": "Lists"
+ },
+ "noExternal": {
+  "message": "No Claude Code conversation on this computer."
+ },
+ "olderHidden": {
+  "message": "Older messages are not shown."
+ },
+ "err_folderGone": {
+  "message": "This folder does not exist any more."
+ },
+ "err_folderWide": {
+  "message": "This folder is too broad or sensitive. Choose a project folder."
+ },
+ "err_noPicker": {
+  "message": "No folder picker on this computer (install zenity)."
  }
 }

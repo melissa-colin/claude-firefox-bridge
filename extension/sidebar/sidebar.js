@@ -7,6 +7,8 @@ let windowId;
 let blocked = [];
 let view = { items: [], busy: false };
 let history = [];
+let external = []; // conversations of Claude Code itself
+let source = 'own';
 let shown = null; // id of the conversation on screen
 const rendered = []; // JSON of each item shown, to redraw only what changed
 
@@ -14,6 +16,8 @@ function connect() {
   port = browser.runtime.connect({ name: 'sidebar' });
   port.onMessage.addListener((m) => {
     if (m.history) { history = m.history; renderHistory(); }
+    if (m.external) { external = m.external; renderHistory(); renderFolders(); }
+    if (m.notice) showNotice(m.notice);
     if (m.models) renderModels(m.models);
     if (m.view) { view = m.view; render(); }
   });
@@ -39,7 +43,8 @@ function draw(item) {
   }
   if (item.role === 'tool') {
     const el = make('div', `tool ${item.state}`, t(`tool_${item.name}`) || item.name);
-    el.title = item.input;
+    if (item.detail) el.append(make('span', '', item.detail));
+    el.title = item.detail || item.input;
     return el;
   }
   return make('div', item.role === 'error' ? 'error-box' : item.role, (item.code && t(item.code)) || item.text);
@@ -71,16 +76,50 @@ function render() {
   $('title').title = view.title || '';
   $('offline').hidden = view.status === 'connected' || view.status === 'connecting';
   $('offline').textContent = `${t('notConnected')}${view.error ? ` ${view.error}` : ''}`;
+  renderFolders();
   $('send').hidden = view.busy;
   $('stop').hidden = !view.busy;
   $('approval').hidden = !view.approval;
   if (view.approval) {
     showHistory(false);
-    $('always').hidden = view.approval.login;
+    const { tool } = view.approval;
+    $('action').hidden = !tool;
+    $('action').textContent = tool ? tool.text : '';
+    $('always').hidden = view.approval.login || (tool && !tool.canAlways);
+    $('always').textContent = t(tool ? 'alwaysEdits' : 'always');
     $('loginNote').hidden = !view.approval.login;
-    $('question').textContent = view.approval.login
+    if (tool) $('question').textContent = t(`ask_${tool.name}`) || t('ask_other', tool.name);
+    else $('question').textContent = view.approval.login
       ? t('approveLogin', view.approval.site) : t('approve', t(`act_${view.approval.action}`), view.approval.site);
   }
+}
+
+const baseName = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+
+function showNotice({ text, code }) {
+  $('notice').textContent = (code && t(code)) || text;
+  $('notice').hidden = false;
+  setTimeout(() => { $('notice').hidden = true; }, 8000);
+}
+
+// "No files", the folders used lately with Claude Code, and the system's folder picker.
+function renderFolders() {
+  const select = $('folder');
+  const recent = [...new Set([view.folder, ...external.filter((s) => s.usable).map((s) => s.cwd)].filter(Boolean))].slice(0, 12);
+  const key = JSON.stringify([view.folder, recent]);
+  if (select.dataset.key !== key) {
+    select.dataset.key = key;
+    const option = (value, text, title) => { const o = make('option', '', text); o.value = value; if (title) o.title = title; return o; };
+    const names = recent.map(baseName);
+    select.replaceChildren(option('', t('noFiles')),
+      ...recent.map((p, i) => option(p, names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : p, p)),
+      option('?', t('otherFolder')));
+  }
+  if (document.activeElement !== select || view.busy) select.value = view.folder || '';
+  select.disabled = view.busy;
+  select.title = view.folder || '';
+  $('folderRow').className = view.folder ? 'on' : '';
+  $('folderNote').hidden = !view.folder || view.items.length > 0;
 }
 
 // The list comes from the user's own Claude Code.
@@ -145,7 +184,7 @@ function showHistory(on) {
   $('history').hidden = !on;
   $('chat').hidden = on;
   $('historyBtn').setAttribute('aria-expanded', String(on));
-  if (on) { $('search').value = ''; renderHistory(); $('search').focus(); }
+  if (on) { port.postMessage({ op: 'sessions' }); $('search').value = ''; renderHistory(); $('search').focus(); }
 }
 
 function dayOf(time) {
@@ -180,7 +219,9 @@ function trashIcon() {
 function renderHistory() {
   if ($('history').hidden) return;
   const q = $('search').value.trim().toLowerCase();
-  const found = history.filter((c) => c.title.toLowerCase().includes(q));
+  const mine = new Set(history.flatMap((c) => c.sessions || []));
+  const all = source === 'own' ? history : external.filter((c) => !mine.has(c.id));
+  const found = all.filter((c) => `${c.title} ${c.cwd || ''}`.toLowerCase().includes(q));
   const nodes = [];
   let day = null;
   for (const c of found) {
@@ -188,7 +229,14 @@ function renderHistory() {
     const row = make('div', c.id === view.id ? 'row current' : 'row');
     const open = make('button', 'open', c.title);
     open.title = c.title;
-    open.addEventListener('click', () => { port.postMessage({ op: 'open', id: c.id }); showHistory(false); });
+    open.addEventListener('click', () => { port.postMessage({ op: source === 'own' ? 'open' : 'openExternal', id: c.id }); showHistory(false); });
+    if (c.cwd) {
+      open.append(make('small', '', baseName(c.cwd)));
+      open.title = `${c.title}\n${c.cwd}`;
+      row.append(open);
+      nodes.push(row);
+      continue; // Claude Code's own conversations are never deleted from here
+    }
     const del = make('button', 'delete');
     del.append(trashIcon());
     del.title = t('delete');
@@ -197,9 +245,9 @@ function renderHistory() {
     row.append(open, del);
     nodes.push(row);
   }
-  if (!found.length) nodes.push(make('p', '', t(history.length ? 'noMatch' : 'noHistory')));
+  if (!found.length) nodes.push(make('p', '', t(all.length ? 'noMatch' : source === 'own' ? 'noHistory' : 'noExternal')));
   $('list').replaceChildren(...nodes);
-  $('clearAll').hidden = !history.length;
+  $('clearAll').hidden = source !== 'own' || !history.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +262,18 @@ $('stop').addEventListener('click', () => port.postMessage({ op: 'stop' }));
 $('reset').addEventListener('click', () => { port.postMessage({ op: 'reset' }); showHistory(false); $('text').focus(); });
 $('historyBtn').addEventListener('click', () => showHistory($('history').hidden));
 $('search').addEventListener('input', renderHistory);
+for (const b of document.querySelectorAll('#sources button')) {
+  b.addEventListener('click', () => {
+    source = b.dataset.source;
+    for (const o of document.querySelectorAll('#sources button')) o.setAttribute('aria-pressed', String(o === b));
+    renderHistory();
+  });
+}
+$('folder').addEventListener('change', () => {
+  const { value } = $('folder');
+  $('folder').blur();
+  if (value === '?') { $('folder').value = view.folder || ''; port.postMessage({ op: 'pickFolder' }); } else port.postMessage({ op: 'folder', folder: value });
+});
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('history').hidden) showHistory(false); });
 confirmButton($('clearAll'), t('deleteAllConfirm'), () => port.postMessage({ op: 'deleteAll' }));
 for (const b of document.querySelectorAll('[data-answer]')) {

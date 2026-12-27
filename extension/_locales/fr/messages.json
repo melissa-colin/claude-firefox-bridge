@@ -308,5 +308,73 @@
  },
  "err_sessionLost": {
   "message": "Claude n'a plus cette conversation en mémoire. Tu peux continuer, mais il ne saura pas ce qui a été dit plus haut."
+ },
+ "folderLabel": {
+  "message": "Dossier accessible à Claude"
+ },
+ "noFiles": {
+  "message": "Sans fichiers ni terminal"
+ },
+ "otherFolder": {
+  "message": "Choisir un dossier…"
+ },
+ "folderNote": {
+  "message": "Claude peut lire ce dossier. Il demande avant chaque commande et chaque modification."
+ },
+ "alwaysEdits": {
+  "message": "Toutes les modifications de cette conversation"
+ },
+ "ask_Bash": {
+  "message": "Lancer cette commande sur ton ordinateur ?"
+ },
+ "ask_Write": {
+  "message": "Écrire ce fichier ?"
+ },
+ "ask_Edit": {
+  "message": "Modifier ce fichier ?"
+ },
+ "ask_Read": {
+  "message": "Lire ce fichier, hors du dossier ?"
+ },
+ "ask_other": {
+  "message": "Autoriser Claude à utiliser $TOOL$ ?",
+  "placeholders": {
+   "tool": {
+    "content": "$1"
+   }
+  }
+ },
+ "tool_Bash": {
+  "message": "Commande"
+ },
+ "tool_Read": {
+  "message": "Lit"
+ },
+ "tool_Edit": {
+  "message": "Modifie"
+ },
+ "tool_Write": {
+  "message": "Écrit"
+ },
+ "tool_Grep": {
+  "message": "Cherche"
+ },
+ "tool_Glob": {
+  "message": "Liste"
+ },
+ "noExternal": {
+  "message": "Aucune conversation Claude Code sur cet ordinateur."
+ },
+ "olderHidden": {
+  "message": "Les messages plus anciens ne sont pas affichés."
+ },
+ "err_folderGone": {
+  "message": "Ce dossier n'existe plus."
+ },
+ "err_folderWide": {
+  "message": "Ce dossier est trop large ou sensible. Choisis un dossier de projet."
+ },
+ "err_noPicker": {
+  "message": "Pas de sélecteur de dossier sur cet ordinateur (installe zenity)."
  }
 }

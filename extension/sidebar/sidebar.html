@@ -18,8 +18,13 @@
   </header>
 
   <p id="offline" hidden></p>
+  <p id="notice" role="status" hidden></p>
 
   <section id="history" hidden>
+    <div id="sources" role="group">
+      <button data-source="own" aria-pressed="true">Sidepaw</button>
+      <button data-source="external" aria-pressed="false">Claude Code</button>
+    </div>
     <input id="search" type="search" data-i18n-placeholder="searchChats" data-i18n-aria-label="searchChats">
     <div id="list"></div>
     <button id="clearAll" class="quiet" data-i18n="deleteAll"></button>
@@ -40,6 +45,7 @@
 
     <section id="approval" hidden>
       <p><b id="question"></b></p>
+      <pre id="action" tabindex="0"></pre>
       <p id="loginNote" class="note" data-i18n="loginNote"></p>
       <div>
         <button data-answer="once" class="primary" data-i18n="once"></button>
@@ -49,6 +55,11 @@
     </section>
 
     <form id="form">
+      <label id="folderRow">
+        <svg viewBox="0 0 24 24"><path d="M3 6.5h6l2 2.5h10v10H3z"/></svg>
+        <select id="folder" data-i18n-aria-label="folderLabel"></select>
+      </label>
+      <p id="folderNote" class="note" data-i18n="folderNote" hidden></p>
       <textarea id="text" rows="1" data-i18n-placeholder="placeholder" data-i18n-aria-label="placeholder"></textarea>
       <div id="bar">
         <label id="tabRow"><input type="checkbox" id="withTab" checked><svg viewBox="0 0 24 24"><path d="M4 6.5h16v11H4zM4 10h16"/></svg><span id="tabName"></span></label>

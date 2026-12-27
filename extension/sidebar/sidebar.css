@@ -97,3 +97,19 @@ textarea::placeholder, #search::placeholder { color: var(--soft); opacity: 1; }
 .row .delete svg { width: 15px; height: 15px; }
 .row .delete:hover, .confirm { color: var(--bad) !important; }
 #clearAll { align-self: center; font-size: 12.5px; color: var(--soft); }
+
+#notice { margin: 0 10px 8px; padding: 8px 12px; border-radius: 10px; font-size: 13px; border: 1px solid var(--bad); color: var(--bad); }
+#action { margin: 0 0 10px; padding: 9px 11px; max-height: 38vh; overflow: auto; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); font: 12.5px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#folderRow { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 12.5px; }
+#folderRow svg { width: 15px; height: 15px; }
+#folder { flex: 1; min-width: 0; padding: 2px 4px; border: 0; border-radius: 6px; background: transparent; font-size: 12.5px; text-overflow: ellipsis; cursor: pointer; }
+#folder option, #folder optgroup { background: var(--card); color: var(--text); }
+#folder:disabled { cursor: default; }
+#folderRow.on { color: light-dark(#a34a00, var(--accent)); font-weight: 600; }
+#folderNote { margin: 7px 12px 0; }
+#sources { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 11px; background: var(--hover); }
+#sources button { padding: 5px; border: 0; border-radius: 8px; background: transparent; color: var(--soft); }
+#sources [aria-pressed=true] { background: var(--card); color: var(--text); font-weight: 600; }
+.open small { display: block; color: var(--soft); overflow: hidden; text-overflow: ellipsis; }
+.tool { min-width: 0; }
+.tool span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; }

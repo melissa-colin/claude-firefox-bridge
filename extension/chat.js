@@ -5,14 +5,18 @@
 
 const APPROVAL_TIMEOUT_MS = 75000; // shorter than the bridge's request timeout
 const LOGIN_APPROVAL_TIMEOUT_MS = 45000; // a login still needs time after the answer
+const TOOL_APPROVAL_TIMEOUT_MS = 600000; // Claude Code waits for these
 const MAX_CONVERSATIONS = 200;
-// id is also the session id of Claude Code, which keeps Claude's own memory of the conversation.
-// started: Claude Code knows this session, so the next message resumes it.
-const newConversation = () => ({ id: crypto.randomUUID(), title: '', started: false, items: [] });
+// session: the Claude Code session that holds Claude's memory of the conversation, and the folder it
+// ran in. sessions: all those made for it, to delete them with it. from: a Claude Code conversation
+// that this one goes on with, as a copy. folder: what Claude may use on the computer, or null.
+const newConversation = () => ({ id: crypto.randomUUID(), title: '', items: [], session: null, sessions: [], from: null, folder: null });
 const chat = { ...newConversation(), busy: false, approval: null };
 const sidebars = new Set();
 const approvedSites = new Set();
 let models = [];
+let external = []; // conversations of Claude Code itself
+let current = null; // { id, folder } of the session in use
 let dirty = null;
 
 function tellSidebars(msg) {
@@ -30,7 +34,10 @@ function chatChanged() {
 function chatState() {
   return {
     id: chat.id, title: chat.title, items: chat.items, busy: chat.busy, status: state.status, error: state.error,
-    approval: chat.approval && { site: chat.approval.site, action: chat.approval.action, login: chat.approval.login },
+    folder: chat.folder,
+    approval: chat.approval && {
+      site: chat.approval.site, action: chat.approval.action, login: chat.approval.login, tool: chat.approval.tool,
+    },
   };
 }
 
@@ -49,11 +56,11 @@ async function writeHistory(list) {
 
 function saveConversation() {
   if (!chat.items.length) return historyQueue;
-  const { id, title, started } = chat;
+  const { id, title, session, sessions, from, folder } = chat;
   const items = structuredClone(chat.items);
   return inOrder(async () => {
-    await browser.storage.local.set({ [`conversation:${id}`]: { id, title, started, items } });
-    const list = [{ id, title, updated: Date.now() }, ...(await readHistory()).filter((c) => c.id !== id)];
+    await browser.storage.local.set({ [`conversation:${id}`]: { id, title, session, sessions: [...sessions], from, folder, items } });
+    const list = [{ id, title, sessions: [...sessions], folder, updated: Date.now() }, ...(await readHistory()).filter((c) => c.id !== id)];
     const dropped = list.splice(MAX_CONVERSATIONS).map((c) => c.id);
     if (dropped.length) await forget(dropped);
     await writeHistory(list);
@@ -61,13 +68,23 @@ function saveConversation() {
 }
 
 async function forget(ids) {
-  await browser.storage.local.remove(ids.map((id) => `conversation:${id}`));
-  if (port) port.postMessage({ type: 'chat', op: 'forget', sessions: ids });
+  const keys = ids.map((id) => `conversation:${id}`);
+  const sessions = Object.values(await browser.storage.local.get(keys)).flatMap((c) => migrate(c).sessions);
+  await browser.storage.local.remove(keys);
+  if (port && sessions.length) port.postMessage({ type: 'chat', op: 'forget', sessions });
+}
+
+// Version 0.5.0 used one id for the conversation and its session.
+function migrate({ started, ...c }) {
+  const session = c.session || (started ? { id: c.id, folder: null } : null);
+  return { ...newConversation(), ...c, session, sessions: c.sessions || (session ? [session.id] : []) };
 }
 
 // Leaves the current conversation, which is already saved.
 function switchTo(conversation) {
   if (chat.busy) onChatEvent({ kind: 'done' });
+  if (chat.approval && chat.approval.tool) answerApproval('no');
+  current = null;
   if (port) port.postMessage({ type: 'chat', op: 'reset' });
   approvedSites.clear();
   Object.assign(chat, conversation, { busy: false });
@@ -79,7 +96,7 @@ async function openConversation(id) {
   await historyQueue;
   const key = `conversation:${id}`;
   const saved = (await browser.storage.local.get(key))[key];
-  if (saved) switchTo(saved);
+  if (saved) switchTo(migrate(saved));
 }
 
 function deleteConversations(ids) {
@@ -101,24 +118,49 @@ function onChatEvent(e) {
     browser.storage.local.set({ models });
     return;
   }
-  if (e.session && e.session !== chat.id) return; // late event of a conversation that was left
+  if (e.kind === 'sessions') {
+    external = e.list;
+    tellSidebars({ external });
+    return;
+  }
+  if (e.kind === 'external') {
+    const found = external.find((s) => s.id === e.id);
+    if (found) switchTo({ ...newConversation(), title: found.title, items: e.items, from: e.id });
+    return;
+  }
+  if (e.kind === 'folder') {
+    if (e.folder) setFolder(e.folder);
+    else chatChanged();
+    return;
+  }
+  if (e.kind === 'notice') { // not about the reply in progress
+    tellSidebars({ notice: { text: e.error, code: e.code } });
+    chatChanged();
+    return;
+  }
+  if (e.session && (!current || e.session !== current.id)) return; // late event of a conversation that was left
   const last = chat.items[chat.items.length - 1];
   if (e.kind === 'textStart') chat.items.push({ role: 'claude', text: '' });
   else if (e.kind === 'text') {
     if (last && last.role === 'claude') last.text += e.text;
     else chat.items.push({ role: 'claude', text: e.text });
-  } else if (e.kind === 'tool') chat.items.push({ role: 'tool', id: e.id, name: e.name, input: e.input, state: 'running' });
+  } else if (e.kind === 'tool') chat.items.push({ role: 'tool', id: e.id, name: e.name, detail: e.detail, input: e.input, state: 'running' });
   else if (e.kind === 'toolDone') {
     const item = chat.items.find((i) => i.role === 'tool' && i.id === e.id);
     if (item) item.state = e.error ? 'error' : 'done';
   } else if (e.kind === 'started') {
-    chat.started = true;
+    chat.session = { ...current };
+    if (!chat.sessions.includes(current.id)) chat.sessions.push(current.id);
+  } else if (e.kind === 'permission') {
+    askTool(e);
+  } else if (e.kind === 'permissionGone') {
+    if (chat.approval && chat.approval.site === e.id) answerApproval('no');
   } else if (e.kind === 'done') {
     chat.busy = false;
     if (chat.approval && chat.approval.source === 'chat') answerApproval('no');
     for (const i of chat.items) if (i.role === 'tool' && i.state === 'running') i.state = 'error';
     if (e.error || e.code) chat.items.push({ role: 'error', text: e.error || '', code: e.code });
-    if (e.code === 'err_sessionLost') chat.started = false;
+    if (e.code === 'err_sessionLost') Object.assign(chat, { session: null, from: null });
     saveConversation();
   }
   chatChanged();
@@ -153,7 +195,24 @@ async function sendChat({ text, model, windowId, withTab }) {
   }
   if (chat.id !== id || !chat.busy) return; // left meanwhile
   if (!port) { onChatEvent({ kind: 'done', code: 'err_hostGone' }); return; }
-  port.postMessage({ type: 'chat', op: 'send', text: prefix + text, model, session: id, resume: chat.started });
+  // Same folder: go on with the session. Another folder: go on with a copy of it there.
+  const { session, folder } = chat;
+  const same = session && session.folder === folder;
+  current = { id: same ? session.id : crypto.randomUUID(), folder };
+  port.postMessage({ type: 'chat', op: 'send', text: prefix + text, model, session: current.id, from: session ? session.id : chat.from, folder });
+}
+
+function setFolder(folder) {
+  if (chat.busy) return;
+  chat.folder = folder || null;
+  if (chat.items.length) saveConversation();
+  chatChanged();
+}
+
+// A command or a change on the computer. The answer goes back to Claude Code.
+async function askTool({ id, tool, text, canAlways }) {
+  const answer = await askApproval(id, tool, { tool: { name: tool, text, canAlways } });
+  if (port) port.postMessage({ type: 'chat', op: 'answer', id, allow: answer === 'once' || answer === 'always', always: answer === 'always' && canAlways });
 }
 
 browser.runtime.onConnect.addListener((p) => {
@@ -170,13 +229,18 @@ browser.runtime.onConnect.addListener((p) => {
       if (port) port.postMessage({ type: 'chat', op: 'stop' });
     } else if (msg.op === 'reset') switchTo(newConversation());
     else if (msg.op === 'open') openConversation(msg.id);
+    else if (msg.op === 'folder' && !msg.folder) setFolder(null);
+    else if (msg.op === 'folder' && port) port.postMessage({ type: 'chat', op: 'chooseFolder', folder: msg.folder });
+    else if (['pickFolder', 'sessions'].includes(msg.op) && port) port.postMessage({ type: 'chat', op: msg.op });
+    else if (msg.op === 'openExternal' && port) port.postMessage({ type: 'chat', op: 'readSession', id: msg.id });
     else if (msg.op === 'delete') deleteConversations([msg.id]);
     else if (msg.op === 'deleteAll') deleteConversations(null);
     else if (msg.op === 'approve' && chat.approval && msg.site === chat.approval.site) answerApproval(msg.answer);
   });
   (async () => {
     if (!models.length) models = (await browser.storage.local.get('models')).models || [];
-    p.postMessage({ view: chatState(), models, history: await readHistory() });
+    p.postMessage({ view: chatState(), models, external, history: await readHistory() });
+    if (port) port.postMessage({ type: 'chat', op: 'sessions' });
   })();
 });
 
@@ -198,13 +262,13 @@ function answerApproval(answer) {
   chatChanged();
 }
 
-function askApproval(site, action, { login = false, source = 'chat' } = {}) {
-  const deadline = Date.now() + (login ? LOGIN_APPROVAL_TIMEOUT_MS : APPROVAL_TIMEOUT_MS);
+function askApproval(site, action, { login = false, tool = null, source = 'chat' } = {}) {
+  const deadline = Date.now() + (tool ? TOOL_APPROVAL_TIMEOUT_MS : login ? LOGIN_APPROVAL_TIMEOUT_MS : APPROVAL_TIMEOUT_MS);
   const ask = () => {
-    if (!login && approvedSites.has(site)) return 'always';
+    if (!login && !tool && approvedSites.has(site)) return 'always';
     if ((source === 'chat' && !chat.busy) || Date.now() > deadline) return 'no';
     return new Promise((resolve) => {
-      const approval = { site, action, login, source, resolve, timer: setTimeout(() => answerApproval('no'), deadline - Date.now()) };
+      const approval = { site, action, login, tool, source, resolve, timer: setTimeout(() => answerApproval('no'), deadline - Date.now()) };
       chat.approval = approval;
       chatChanged();
       if (login && !sidebars.size) openApproveWindow(approval);

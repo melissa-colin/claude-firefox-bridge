@@ -118,9 +118,13 @@ function runNativeHost() {
       else if (msg.op === 'reset') chat.reset();
       else if (msg.op === 'forget') chat.forget(msg.sessions);
       else if (msg.op === 'models') chat.models();
+      else if (msg.op === 'answer') chat.answer(msg);
+      else if (msg.op === 'sessions') chat.sessions();
+      else if (msg.op === 'readSession') chat.readSession(msg);
+      else if (msg.op === 'chooseFolder') chat.chooseFolder(msg);
+      else if (msg.op === 'pickFolder') chat.pickFolder().catch((e) => sendToExtension({ type: 'chat', event: { kind: 'notice', error: e.message, code: e.chatCode } }));
     } catch (e) {
-      if (msg.op !== 'send') return;
-      sendToExtension({ type: 'chat', event: { kind: 'done', error: e.message, code: e.chatCode } });
+      sendToExtension({ type: 'chat', event: { kind: msg.op === 'send' ? 'done' : 'notice', error: e.message, code: e.chatCode } });
     }
   }
 

@@ -36,7 +36,10 @@ test('the chat has no built-in tools, and its events are parsed', () => {
   assert.equal(args[args.indexOf('--tools') + 1], '');
   assert.equal(args[args.indexOf('--setting-sources') + 1], '');
   assert.ok(args.includes('--strict-mcp-config') && !args.includes('--model') && !args.includes('--dangerous'));
-  const next = claudeArgs({ bridge: '/b.js', stateDir: '/s', model: 'claude-opus-4-8', session: 'x', resume: true });
+  const next = claudeArgs({ bridge: '/b.js', stateDir: '/s', model: 'claude-opus-4-8', session: 'x', from: 'x' });
+  assert.ok(!next.includes('--permission-prompt-tool'));
+  const copy = claudeArgs({ bridge: '/b.js', stateDir: '/s', session: 'new', from: 'old' });
+  assert.ok(copy.includes('--fork-session') && copy[copy.indexOf('--resume') + 1] === 'old' && copy[copy.indexOf('--session-id') + 1] === 'new');
   assert.equal(next[next.indexOf('--model') + 1], 'claude-opus-4-8');
   assert.equal(next[next.indexOf('--resume') + 1], 'x');
   assert.deepEqual(toModels([{ value: 'default' }, { value: 'claude-opus-4-8', displayName: 'Opus 4.8', overflow: true }]), [{ value: 'claude-opus-4-8', name: 'Opus 4.8', description: '', old: true }]);

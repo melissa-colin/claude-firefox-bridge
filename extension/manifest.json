@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Browser Bridge+ for Claude Code",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Claude dans Firefox : panneau de chat et outils pour Claude Code (pages, iframes, console, réseau, captures).",
   "homepage_url": "https://github.com/melissa-colin/claude-firefox-bridge",
   "icons": {

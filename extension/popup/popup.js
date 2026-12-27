@@ -25,6 +25,7 @@ async function render() {
   $('enabled').checked = s.settings.enabled;
   $('allTabs').checked = s.settings.allTabs;
   $('realInput').checked = s.settings.realInput;
+  $('bitwarden').checked = s.settings.bitwarden;
   blocked = s.settings.blocked;
   if (document.activeElement !== $('blocked')) $('blocked').value = blocked.join('\n');
 
@@ -48,7 +49,7 @@ async function render() {
   }
 }
 
-for (const [id, cmd] of [['enabled', 'setEnabled'], ['allTabs', 'setAllTabs'], ['realInput', 'setRealInput']]) {
+for (const [id, cmd] of [['enabled', 'setEnabled'], ['allTabs', 'setAllTabs'], ['realInput', 'setRealInput'], ['bitwarden', 'setBitwarden']]) {
   $(id).addEventListener('change', async (e) => { await send(cmd, { value: e.target.checked }); render(); });
 }
 $('saveBlocked').addEventListener('click', async () => { await send('setBlocked', { value: $('blocked').value }); $('saveBlocked').focus(); render(); });

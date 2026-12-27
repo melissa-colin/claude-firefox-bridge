@@ -27,7 +27,7 @@ const Capture = (() => {
 
   async function start(tabId) {
     if (logs.has(tabId)) return;
-    logs.set(tabId, { console: [], network: [] });
+    logs.set(tabId, { console: [], network: [], paused: false });
     await register();
     // For the page that is already open.
     browser.tabs.executeScript(tabId, { file: '/console-capture.js', runAt: 'document_start', matchAboutBlank: true, allFrames: true }).catch(() => {});
@@ -45,6 +45,7 @@ const Capture = (() => {
   browser.webNavigation.onCommitted.addListener((d) => {
     const log = logs.get(d.tabId);
     if (!log || blocked(d.url)) return;
+    if (d.frameId === 0) log.paused = false;
     if (d.frameId === 0) push(log.console, { level: 'navigation', text: Policy.redactUrl(d.url), time: d.timeStamp });
   });
 
@@ -76,12 +77,19 @@ const Capture = (() => {
   function onConsole(sender, entries) {
     if (!watches(sender) || !Array.isArray(entries)) return;
     const log = logs.get(sender.tab.id);
+    if (log.paused) return;
     for (const e of entries) {
       push(log.console, {
         level: String(e.level), text: Policy.redactLog(e.text), time: Number(e.time),
         where: e.where ? Policy.redactUrl(e.where) : undefined, frame: sender.frameId ? `f${sender.frameId}` : undefined,
       });
     }
+  }
+
+  // During a login, a page could log the password: nothing is kept until the next page.
+  function pauseConsole(tabId) {
+    const log = logs.get(tabId);
+    if (log) log.paused = true;
   }
 
   const clock = (t) => new Date(t).toTimeString().slice(0, 8);
@@ -93,6 +101,7 @@ const Capture = (() => {
     const q = query && String(query).toLowerCase();
     const found = log.console.filter((e) => (!wanted || wanted.includes(e.level)) && (!q || e.text.toLowerCase().includes(q)));
     if (clear) log.console = [];
+    if (log.paused && !found.length) return 'Console recording is paused because of a login. It starts again on the next page load.';
     if (!found.length) return 'No console messages recorded. Recording starts when the tab is opened or shared: reload to see startup messages.';
     return newest(found, limit).map((e) =>
       `${clock(e.time)} [${e.level}]${e.frame ? ` (${e.frame})` : ''} ${e.text}${e.where ? ` @ ${e.where}` : ''}`).join('\n');
@@ -112,5 +121,5 @@ const Capture = (() => {
     }).join('\n');
   }
 
-  return { start, stop, watches, onConsole, readConsole, readNetwork, setBlocked: (fn) => { blocked = fn; } };
+  return { start, stop, watches, pauseConsole, onConsole, readConsole, readNetwork, setBlocked: (fn) => { blocked = fn; } };
 })();

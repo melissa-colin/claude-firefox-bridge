@@ -6,6 +6,7 @@ A fork of [pies/claude-firefox-bridge](https://github.com/pies/claude-firefox-br
 - **Console and network**: `read_console` and `read_network`.
 - **Iframes**: read, click and type inside them, also when they come from another site.
 - **Real key presses** (Linux, needs `xdotool`): `real: true` on `click` and `press_key`, for sites that ignore simulated events.
+- **Bitwarden logins** (Linux, needs `xdotool`): `login_fill` presses Bitwarden's own shortcut, `Ctrl+Shift+L`, after you confirm in Firefox, every time. Neither Claude nor this extension opens your vault. Unlock Bitwarden first, and enter two-factor codes yourself. A password stays hidden when the page shows it, but this is not absolute: a badly made or hostile site could show it again on a later page or in an image.
 - **Blocked sites**: banks, payment, health and password managers are off limits by default. Edit the list in the popup.
 - **Hidden data**: valid IBANs and card numbers in page text, and secrets in logged URLs. Screenshots are not filtered.
 
@@ -76,6 +77,7 @@ To remove the bridge, run `node host/install.js --uninstall`.
 | `scroll` | Scrolls the page or an element, or scrolls an element into view |
 | `wait_for` | Waits until text or an element appears or disappears |
 | `set_file` | Attaches a local file to a file upload field, only from folders you allow |
+| `login_fill` | Signs in with Bitwarden, after you confirm |
 | `read_console` | Lists console messages and uncaught errors |
 | `read_network` | Lists requests: method, URL, status, duration, size. Never headers, cookies or bodies |
 | `screenshot` | Takes a screenshot of the visible part of a tab |

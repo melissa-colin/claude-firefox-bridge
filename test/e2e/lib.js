@@ -103,7 +103,7 @@ function mcp(stateDir) {
   };
 }
 
-async function launch({ marionettePort, prefs = {} }) {
+async function launch({ marionettePort, prefs = {}, addons = [] }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cfb-e2e-'));
   const home = path.join(dir, 'home');
   const stateDir = path.join(dir, 'state');
@@ -130,6 +130,7 @@ async function launch({ marionettePort, prefs = {} }) {
   const fx = spawn(process.env.FIREFOX_BIN, ['--marionette', '--no-remote', '--profile', profile, '--width', '1200', '--height', '850'], { env, stdio: 'ignore' });
   const m = await Marionette.connect(marionettePort);
   await m.cmd('Addon:Install', { path: path.join(ROOT, 'extension'), temporary: true });
+  for (const a of addons) await m.cmd('Addon:Install', { path: a, temporary: true });
   await until(() => fs.existsSync(path.join(stateDir, 'bridge.sock')), 'bridge socket');
   const client = mcp(stateDir);
   return {

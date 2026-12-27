@@ -26,6 +26,7 @@ test('secrets in URLs and logs are hidden', () => {
   const u = P.redactUrl('https://me:pw@x.com/a?access_token=abc&q=chat&code=9#id_token=zz');
   for (const s of ['pw', 'abc', 'zz', 'code=9']) assert.ok(!u.includes(s), u);
   assert.match(u, /q=chat/);
+  assert.equal(P.hidePasswords('https://a:b@x.com/?user=me&password=z%21#/route=1'), 'https://x.com/?user=me&password=HIDDEN#/route=1');
   assert.equal(P.redactLog('Authorization: Bearer abcdefgh12345'), 'Authorization: Bearer [masqué]');
   assert.ok(!P.redactLog('see https://x.com/?token=abc now').includes('abc'));
 });

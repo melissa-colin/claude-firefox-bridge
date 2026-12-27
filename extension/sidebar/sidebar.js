@@ -5,7 +5,7 @@ const TOOL_NAMES = {
   tabs_list: 'Regarde les onglets', tab_open: 'Ouvre un onglet', tab_close: 'Ferme un onglet', navigate: 'Change de page',
   read_page: 'Lit la page', click: 'Clique', type: 'Écrit', press_key: 'Appuie sur une touche', select_option: 'Choisit une option',
   scroll: 'Fait défiler', wait_for: 'Attend', set_file: 'Joint un fichier', screenshot: 'Fait une capture',
-  read_console: 'Lit la console', read_network: 'Lit les requêtes réseau',
+  read_console: 'Lit la console', login_fill: 'Se connecte avec Bitwarden', read_network: 'Lit les requêtes réseau',
 };
 
 let port;
@@ -69,6 +69,9 @@ function render() {
   $('approval').hidden = !view.approval;
   if (view.approval) {
     $('site').textContent = view.approval.site;
+    $('always').hidden = $('loginNote').hidden = true;
+    if (view.approval.login) $('loginNote').hidden = false;
+    else $('always').hidden = false;
     $('action').textContent = view.approval.action;
   }
 }

@@ -4,6 +4,7 @@
 // program, and asks the user before Claude acts on a new site.
 
 const APPROVAL_TIMEOUT_MS = 75000; // shorter than the bridge's request timeout
+const LOGIN_APPROVAL_TIMEOUT_MS = 45000; // a login still needs time after the answer
 const chat = { items: [], busy: false, approval: null };
 const sidebars = new Set();
 const approvedSites = new Set();
@@ -20,7 +21,7 @@ function chatChanged() {
 function chatState() {
   return {
     items: chat.items, busy: chat.busy, status: state.status, error: state.error,
-    approval: chat.approval && { site: chat.approval.site, action: chat.approval.action },
+    approval: chat.approval && { site: chat.approval.site, action: chat.approval.action, login: chat.approval.login },
   };
 }
 
@@ -36,7 +37,7 @@ function onChatEvent(e) {
     if (item) item.state = e.error ? 'error' : 'done';
   } else if (e.kind === 'done') {
     chat.busy = false;
-    answerApproval('no');
+    if (chat.approval && chat.approval.source === 'chat') answerApproval('no');
     for (const i of chat.items) if (i.role === 'tool' && i.state === 'running') i.state = 'error';
     if (e.error) chat.items.push({ role: 'error', text: e.error });
     if (e.ended) chat.items.push({ role: 'note', text: 'Claude a redémarré : il a oublié ce qui précède.' });
@@ -45,6 +46,7 @@ function onChatEvent(e) {
 }
 
 function chatHostGone() {
+  answerApproval('no');
   if (chat.busy) onChatEvent({ kind: 'done', error: 'Le programme local s\'est arrêté.', ended: true });
   else if (chat.items.length) onChatEvent({ kind: 'done', ended: true });
   approvedSites.clear();
@@ -110,22 +112,52 @@ function answerApproval(answer) {
   if (!a) return;
   chat.approval = null;
   clearTimeout(a.timer);
+  if (a.windowId) browser.windows.remove(a.windowId).catch(() => {});
   a.resolve(answer);
   chatChanged();
 }
 
-function askApproval(site, action) {
+function askApproval(site, action, { login = false, source = 'chat' } = {}) {
+  const deadline = Date.now() + (login ? LOGIN_APPROVAL_TIMEOUT_MS : APPROVAL_TIMEOUT_MS);
   const ask = () => {
-    if (approvedSites.has(site)) return 'always';
-    if (!chat.busy) return 'no';
+    if (!login && approvedSites.has(site)) return 'always';
+    if ((source === 'chat' && !chat.busy) || Date.now() > deadline) return 'no';
     return new Promise((resolve) => {
-      chat.approval = { site, action, resolve, timer: setTimeout(() => answerApproval('no'), APPROVAL_TIMEOUT_MS) };
+      const approval = { site, action, login, source, resolve, timer: setTimeout(() => answerApproval('no'), deadline - Date.now()) };
+      chat.approval = approval;
       chatChanged();
+      if (login && !sidebars.size) openApproveWindow(approval);
     });
   };
   const result = approvalQueue.then(ask);
   approvalQueue = result.catch(() => {});
   return result;
+}
+
+// Every login is confirmed, also for Claude Code in a terminal: its own permission
+// mode may accept tools without asking.
+const askLogin = (site, source) => askApproval(site, 'se connecter avec Bitwarden', { login: true, source });
+
+async function openApproveWindow(approval) {
+  try {
+    const w = await browser.windows.create({ url: '/approve/approve.html', type: 'popup', width: 460, height: 260 });
+    if (chat.approval === approval) approval.windowId = w.id;
+    else browser.windows.remove(w.id).catch(() => {});
+  } catch {
+    if (chat.approval === approval) answerApproval('no');
+  }
+}
+
+browser.windows.onRemoved.addListener((id) => {
+  if (chat.approval && chat.approval.windowId === id) answerApproval('no');
+});
+
+function onApproveWindow(msg) {
+  const a = chat.approval;
+  if (!a || !a.login) return null;
+  if (msg.cmd === 'getApproval') return a.site;
+  if (msg.cmd === 'answerApproval' && msg.site === a.site) answerApproval(msg.answer === 'once' ? 'once' : 'no');
+  return null;
 }
 
 async function siteOfRequest(method, params) {
@@ -148,5 +180,5 @@ async function handleChatRequest(method, params) {
       if ((await siteOfRequest(method, params)) !== site) throw new Error('The page changed while waiting for the user. Read it again.');
     }
   }
-  return handleRequest(method, params);
+  return handleRequest(method, params, 'chat');
 }

@@ -7,7 +7,7 @@ let port = null;
 let reconnectTimer = null;
 let reconnectDelay = 2000;
 const state = { status: 'off', error: null, hostVersion: null };
-const settings = { enabled: true, allTabs: false, realInput: true, blocked: Policy.DEFAULT_BLOCKED };
+const settings = { enabled: true, allTabs: false, realInput: true, bitwarden: true, blocked: Policy.DEFAULT_BLOCKED };
 const isBlocked = (url) => Policy.isBlocked(url, settings.blocked);
 Capture.setBlocked(isBlocked);
 
@@ -206,7 +206,7 @@ const BLOCKED_MESSAGE = 'The user has blocked this site for Claude. Do not try a
 
 function describeTab(t) {
   if (isBlocked(t.url)) return { tabId: t.id, title: '(blocked site)', url: '(hidden)', active: t.active, blocked: true };
-  return { tabId: t.id, title: t.title, url: t.url, active: t.active, windowId: t.windowId, loading: t.status === 'loading' };
+  return { tabId: t.id, title: t.title, url: Policy.hidePasswords(t.url), active: t.active, windowId: t.windowId, loading: t.status === 'loading' };
 }
 
 function normalizeUrl(url) {
@@ -258,7 +258,7 @@ async function inPage(tab, cmd, args, frameId = frameOf(args)) {
     await browser.tabs.executeScript(tab.id, { file: '/content.js', ...where });
   } catch (e) {
     throw new Error(
-      `Cannot access this page (${tab.url}). Firefox does not let extensions use about: pages, ` +
+      `Cannot access this page (${Policy.hidePasswords(tab.url)}). Firefox does not let extensions use about: pages, ` +
       `addons.mozilla.org and some other protected pages. Details: ${e.message}`
     );
   }
@@ -300,6 +300,48 @@ async function realPress(tab, args, key) {
   await getTab(tab.id);
   await sendRealKey(ready.key);
   return { result: `pressed a real ${ready.key === ' ' ? 'Space' : ready.key} key on ${ready.element}` };
+}
+
+// Signs in with Bitwarden: checks the page, asks the user, then presses Bitwarden's own
+// shortcut. The password goes from Bitwarden to the page, never through this extension's messages.
+async function loginFill(args, source) {
+  if (!settings.bitwarden) throw new Error('The user has switched off Bitwarden logins in the Browser Bridge popup.');
+  const tab = await getTab(args.tabId);
+  const url = new URL(tab.url);
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    throw new Error('Logins are only allowed on https pages.');
+  }
+  const frame = { frame: args.frame };
+  await inPage(tab, 'findLogin', frame);
+  if (await askLogin(url.hostname, source) !== 'once') throw new Error(`The user did not allow a login on ${url.hostname}. Do not try another way.`);
+
+  await browser.tabs.update(tab.id, { active: true });
+  await browser.windows.update(tab.windowId, { focused: true });
+  await inPage(tab, 'focusLogin', frame);
+  const now = await getTab(tab.id);
+  if (new URL(now.url).origin !== url.origin || !now.active) throw new Error('The page changed before the login. Nothing was filled.');
+  Capture.pauseConsole(tab.id);
+  await sendRealKey('BitwardenFill');
+  const filled = await inPage(tab, 'waitForLogin', frame);
+  if (!filled.username && !filled.password) {
+    throw new Error('Bitwarden did not fill anything. Ask the user to unlock Bitwarden, or to check that it has a login for this site.');
+  }
+  if (args.submit === false) return { filled };
+  const submit = await inPage(tab, 'submitLogin', frame);
+  return { filled, submit, tab: await settle(tab.id) };
+}
+
+// A password that a page shows in clear must not end up in a screenshot.
+async function checkNoVisibleSecret(tab) {
+  const frames = await browser.webNavigation.getAllFrames({ tabId: tab.id });
+  for (const f of frames) {
+    if (isBlocked(f.url)) continue;
+    const visible = await inPage(tab, 'secretVisible', {}, f.frameId).catch((e) => {
+      if (f.frameId === 0) throw e;
+      return false;
+    });
+    if (visible) throw new Error('No screenshot: a password is shown in clear on this page. Ask the user to hide it.');
+  }
 }
 
 // After a click or Enter, the page may start loading a new URL.
@@ -396,6 +438,8 @@ const handlers = {
     return inPage(await getTab(args.tabId), 'setFile', args);
   },
 
+  login_fill: loginFill,
+
   async read_console(args) {
     const tab = await getTab(args.tabId);
     return Capture.readConsole(tab.id, args);
@@ -410,20 +454,21 @@ const handlers = {
     const tab = await getTab(tabId);
     // Remove our own highlight boxes so they do not cover the page.
     await inPage(tab, 'clearFlashes', {}, 0).catch(() => {});
+    await checkNoVisibleSecret(tab);
     let dataUrl;
     try {
       dataUrl = await browser.tabs.captureTab(tab.id, { format: 'jpeg', quality: 80, scale: 1 });
     } catch (e) {
       throw new Error(`Could not take a screenshot: ${e.message}. Make the tab visible and try again.`);
     }
-    return { image: dataUrl.slice(dataUrl.indexOf(',') + 1), mimeType: 'image/jpeg', tabId: tab.id, url: tab.url };
+    return { image: dataUrl.slice(dataUrl.indexOf(',') + 1), mimeType: 'image/jpeg', tabId: tab.id, url: Policy.hidePasswords(tab.url) };
   },
 };
 
-async function handleRequest(method, params) {
+async function handleRequest(method, params, source = 'code') {
   const handler = Object.prototype.hasOwnProperty.call(handlers, method) && handlers[method];
   if (!handler) throw new Error(`Unknown command: ${method}`);
-  return handler(params);
+  return handler(params, source);
 }
 
 // ---------------------------------------------------------------------------
@@ -436,6 +481,7 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
     Capture.onConsole(sender, msg.entries);
     return undefined;
   }
+  if (sender.id === browser.runtime.id && String(sender.url).startsWith(browser.runtime.getURL('approve/'))) return onApproveWindow(msg);
   // Only our own popup may talk to the background page. Content scripts
   // answer requests but never send commands.
   if (sender.id !== browser.runtime.id || !String(sender.url).startsWith(browser.runtime.getURL('popup/'))) return undefined;
@@ -462,6 +508,10 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
       settings.realInput = !!msg.value;
       await browser.storage.local.set({ realInput: settings.realInput });
       return true;
+    case 'setBitwarden':
+      settings.bitwarden = !!msg.value;
+      await browser.storage.local.set({ bitwarden: settings.bitwarden });
+      return true;
     case 'setBlocked':
       settings.blocked = Policy.parseList(msg.value);
       await browser.storage.local.set({ blocked: settings.blocked });
@@ -485,10 +535,11 @@ browser.runtime.onMessage.addListener(async (msg, sender) => {
 // other extensions: there is no runtime.onMessageExternal listener.
 
 (async () => {
-  const stored = await browser.storage.local.get(['enabled', 'allTabs', 'realInput', 'blocked']);
+  const stored = await browser.storage.local.get(['enabled', 'allTabs', 'realInput', 'bitwarden', 'blocked']);
   if (typeof stored.enabled === 'boolean') settings.enabled = stored.enabled;
   if (typeof stored.allTabs === 'boolean') settings.allTabs = stored.allTabs;
   if (typeof stored.realInput === 'boolean') settings.realInput = stored.realInput;
+  if (typeof stored.bitwarden === 'boolean') settings.bitwarden = stored.bitwarden;
   if (Array.isArray(stored.blocked)) settings.blocked = stored.blocked;
   if (settings.enabled) connect();
 })();

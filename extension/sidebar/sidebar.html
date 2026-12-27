@@ -20,9 +20,10 @@
   <p id="busy" class="note" hidden>Claude travaille…</p>
   <section id="approval" hidden>
     <p><b>Autoriser Claude à <span id="action"></span> sur <span id="site"></span> ?</b></p>
+    <p id="loginNote" class="note">Claude ne voit pas le mot de passe, mais il pourra ensuite agir avec ton compte.</p>
     <div>
       <button data-answer="once" class="primary">Une fois</button>
-      <button data-answer="always">Pour cette conversation</button>
+      <button data-answer="always" id="always">Pour cette conversation</button>
       <button data-answer="no">Refuser</button>
     </div>
   </section>

@@ -84,7 +84,7 @@
     return v;
   }
 
-  const SECRET_PARAM = /token|secret|passw|pwd|api[-_]?key|^key$|auth|session|^sid$|signature|^sig$|^code$|credential|jwt|otp/i;
+  const SECRET_PARAM = /token|secret|pass|pwd|^pw$|api[-_]?key|^key$|auth|session|^sid$|signature|^sig$|^code$|credential|jwt|otp/i;
 
   // For the network log: hides credentials in URLs.
   function redactUrl(url) {
@@ -95,6 +95,11 @@
     for (const k of new Set(u.searchParams.keys())) if (SECRET_PARAM.test(k)) u.searchParams.set(k, 'HIDDEN');
     if (/[=&]/.test(u.hash)) u.hash = '';
     return clip(redactText(u.href), 500);
+  }
+
+  // For page addresses, which Claude needs whole: only hides passwords (badly made login forms).
+  function hidePasswords(url) {
+    return String(url).replace(/([?&#;][^=&#;]*(?:pass|pwd|pw)[^=&#;]*=)[^&#;]*/gi, '$1HIDDEN').replace(/^(https?:\/\/)[^/?#@]*@/i, '$1');
   }
 
   // For console messages, where secrets have no fixed place.
@@ -110,7 +115,7 @@
     return s.length > max ? s.slice(0, max - 1) + '…' : s;
   }
 
-  const Policy = { DEFAULT_BLOCKED, hostOf, isBlocked, parseList, redactText, redactDeep, redactUrl, redactLog, clip };
+  const Policy = { DEFAULT_BLOCKED, hostOf, isBlocked, parseList, redactText, redactDeep, redactUrl, hidePasswords, redactLog, clip };
   if (typeof module !== 'undefined' && module.exports) module.exports = Policy;
   else globalThis.Policy = Policy;
 })();

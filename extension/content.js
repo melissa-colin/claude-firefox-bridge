@@ -132,8 +132,8 @@
   function shortUrl(href) {
     try {
       const u = new URL(href, location.href);
-      if (u.origin === location.origin) return u.pathname + u.search + u.hash;
-      return u.href;
+      if (u.origin === location.origin) return Policy.hidePasswords(u.pathname + u.search + u.hash);
+      return Policy.hidePasswords(u.href);
     } catch {
       return href;
     }
@@ -144,6 +144,40 @@
   function isSecret(el) {
     const ac = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
     return ac.some((t) => t.startsWith('cc-') || t === 'one-time-code' || t.endsWith('password'));
+  }
+
+  // Fields that are or were password fields: a "show password" button changes their type.
+  // Their values stay in this script, to hide them wherever the page repeats them.
+  const secretFields = new Set();
+  const secretValues = new Set();
+
+  function noteSecrets(root = document) {
+    for (const el of root.querySelectorAll('input[type=password]')) secretFields.add(el);
+    for (const el of secretFields) {
+      if (el.value && el.value.length >= 4) secretValues.add(el.value);
+    }
+  }
+
+  new MutationObserver((changes) => {
+    for (const c of changes) if (String(c.oldValue).toLowerCase() === 'password') secretFields.add(c.target);
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['type'], attributeOldValue: true });
+  document.addEventListener('input', (e) => { if (secretFields.has(e.target) || e.target.type === 'password') noteSecrets(); }, true);
+
+  function hideSecrets(v) {
+    if (typeof v === 'string') {
+      for (const s of secretValues) v = v.split(s).join('(hidden)');
+      return v;
+    }
+    if (Array.isArray(v)) return v.map(hideSecrets);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, hideSecrets(x)]));
+    return v;
+  }
+
+  function secretVisible() {
+    for (const el of secretFields) if (el.isConnected && el.type !== 'password' && el.value && visible(el)) return true;
+    const shown = [document.body ? document.body.innerText : '',
+      ...[...document.querySelectorAll('input:not([type=password]):not([type=hidden]), textarea')].filter(visible).map((el) => el.value)];
+    return [...secretValues].some((s) => shown.some((t) => t.includes(s)));
   }
 
   function describe(el, role) {
@@ -158,7 +192,7 @@
         if (el.checked) line += ' checked';
       } else if (type === 'file') {
         if (el.files && el.files.length) line += ` files="${clean([...el.files].map((f) => f.name).join(', '), 80)}"`;
-      } else if (type === 'password' || isSecret(el)) {
+      } else if (type === 'password' || secretFields.has(el) || isSecret(el)) {
         if (el.value) line += ' value=(hidden)';
       } else if (el.value) {
         line += ` value="${clean(el.value, 80)}"`;
@@ -272,7 +306,7 @@
     if (!root) throw new Error(`No element matches the selector ${selector}`);
     const header = [
       `Title: ${document.title}`,
-      `URL: ${location.href}`,
+      `URL: ${Policy.hidePasswords(location.href)}`,
       `Scroll: ${Math.round(scrollY)} of ${Math.max(0, document.documentElement.scrollHeight - innerHeight)}px, viewport ${innerWidth}x${innerHeight}`,
       '',
     ].join('\n');
@@ -441,6 +475,13 @@
     const KEYS = ['Enter', ' ', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     if (args.key && !KEYS.includes(args.key)) throw new Error(`Real key presses only support: ${KEYS.map((k) => (k === ' ' ? 'space' : k)).join(', ')}.`);
     if (!args.key && args.double) throw new Error('A real double-click is not possible.');
+    await focusElement(el);
+    const role = roleOf(el);
+    const key = args.key || (['checkbox', 'radio', 'switch'].includes(role) ? ' ' : 'Enter');
+    return { key, element: describe(el) };
+  }
+
+  async function focusElement(el) {
     centerOf(el);
     flash(el);
     const root = el.getRootNode();
@@ -456,9 +497,48 @@
       }
       await new Promise((r) => setTimeout(r, 200));
     }
-    const role = roleOf(el);
-    const key = args.key || (['checkbox', 'radio', 'switch'].includes(role) ? ' ' : 'Enter');
-    return { key, element: describe(el) };
+  }
+
+  // -------------------------------------------------------------------------
+  // Login with a password manager. Only says whether fields were filled.
+  // -------------------------------------------------------------------------
+
+  let login = null;
+
+  function findLogin() {
+    const inputs = [...document.querySelectorAll('input')].filter((el) => visible(el) && !el.disabled && !el.readOnly);
+    const password = inputs.find((el) => el.type === 'password');
+    const isUser = (el) => ['text', 'email', 'tel'].includes(el.type) &&
+      (/username|email/.test(el.autocomplete) || el.type === 'email' || /user|login|mail|identifiant|account/i.test(`${el.name} ${el.id}`));
+    const near = password && password.form ? inputs.filter((el) => el.form === password.form) : inputs;
+    const username = near.find(isUser);
+    if (!password && !username) throw new Error('There is no login field on this page. Open the login form first, or give its frame.');
+    login = { password, username };
+    return true;
+  }
+
+  async function focusLogin() {
+    findLogin();
+    await focusElement(login.username || login.password);
+    return true;
+  }
+
+  async function waitForLogin() {
+    const done = () => ({ username: !!(login.username && login.username.value), password: !!(login.password && login.password.value) });
+    const start = Date.now();
+    while (Date.now() - start < 5000) {
+      if (login.password ? login.password.value : login.username.value) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    await new Promise((r) => setTimeout(r, 300)); // let the last field be filled
+    noteSecrets();
+    return done();
+  }
+
+  function submitLogin() {
+    const el = login.password && login.password.value ? login.password : login.username;
+    if (!el || !el.isConnected) return 'the page already moved on';
+    return submitFrom(el);
   }
 
   function selectOption(args) {
@@ -535,15 +615,17 @@
     throw new Error(`Timed out after ${timeoutMs} ms waiting for ${selector || JSON.stringify(text)} to ${gone ? 'disappear' : 'appear'}.`);
   }
 
-  const commands = { clearFlashes, read, click, type, key: pressKey, focusForReal, select: selectOption, setFile, scroll, waitFor };
+  const commands = { clearFlashes, findLogin, focusLogin, waitForLogin, submitLogin, secretVisible, read, click, type, key: pressKey, focusForReal, select: selectOption, setFile, scroll, waitFor };
 
   browser.runtime.onMessage.addListener((msg, sender) => {
     if (!msg || !msg.claudeBridge || sender.id !== browser.runtime.id) return undefined;
     const fn = commands[msg.cmd];
     framePrefix = msg.frame || '';
     if (!fn) return Promise.resolve({ ok: false, error: `Unknown page command ${msg.cmd}` });
+    noteSecrets();
+    const hide = (v) => { noteSecrets(); return Policy.redactDeep(hideSecrets(v)); };
     return Promise.resolve()
       .then(() => fn(msg.args || {}))
-      .then((result) => ({ ok: true, result: Policy.redactDeep(result) }), (e) => ({ ok: false, error: e.message || String(e) }));
+      .then((result) => ({ ok: true, result: hide(result) }), (e) => ({ ok: false, error: hide(e.message || String(e)) }));
   });
 })();

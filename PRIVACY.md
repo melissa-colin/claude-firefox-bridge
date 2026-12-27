@@ -11,6 +11,8 @@ When Claude Code asks for it, the extension reads the tabs that Claude may use: 
 - screenshots of the visible part of the tab
 - console messages, and the method, URL, status and timing of network requests (never headers, cookies or bodies)
 
+For a Bitwarden login, the password goes from Bitwarden to the page. The content script reads it inside the page only, to hide it in what it returns. It is never sent to the bridge or to Claude, and never stored.
+
 It never reads the sites in your blocked list. It hides valid IBANs and card numbers in text, but not in screenshots.
 
 ## Where the data goes

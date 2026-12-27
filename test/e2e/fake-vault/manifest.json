@@ -1,0 +1,7 @@
+{
+  "manifest_version": 2, "name": "Fake vault (tests only)", "version": "1.0",
+  "permissions": ["<all_urls>", "tabs"],
+  "background": { "scripts": ["bg.js"] },
+  "commands": { "autofill_login": { "suggested_key": { "default": "Ctrl+Shift+L" }, "description": "Fill" } },
+  "browser_specific_settings": { "gecko": { "id": "fake-vault@test" } }
+}

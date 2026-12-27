@@ -8,6 +8,7 @@ const { execFile } = require('child_process');
 
 const KEYS = {
   Enter: 'Return', ' ': 'space', Tab: 'Tab', Escape: 'Escape',
+  BitwardenFill: 'ctrl+shift+l', // only sent by login_fill, never by press_key
   ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
 };
 

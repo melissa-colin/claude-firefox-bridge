@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Connexion demandée par Claude</title>
+  <link rel="stylesheet" href="../popup/popup.css">
+  <style>body { width: auto; padding: 18px; font-size: 14px; } #site { overflow-wrap: anywhere; } button { margin-right: 6px; }</style>
+</head>
+<body>
+  <p><b>Autoriser Claude à se connecter à <span id="site">…</span> avec Bitwarden ?</b></p>
+  <p>Claude ne voit pas le mot de passe, mais il pourra ensuite agir avec ton compte.</p>
+  <button id="yes" class="primary" disabled>Se connecter</button>
+  <button id="no">Refuser</button>
+  <script src="approve.js"></script>
+</body>
+</html>
